@@ -1,4 +1,19 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useAuth } from './context/AuthContext';
+import Navbar from './components/Navbar';
+import HomePage from './pages/HomePage';
+import LoginPage from './pages/LoginPage';
+import RegisterPage from './pages/RegisterPage';
+import SignalsPage from './pages/SignalsPage';
+import MarketsPage from './pages/MarketsPage';
+import PricingPage from './pages/PricingPage';
+import BookmarksPage from './pages/BookmarksPage';
+import SignalAdminModal from './components/SignalAdminModal';
+import { useSignals } from './context/SignalsContext';
+import AuthModal from './components/AuthModal';
+import AccountModal from './components/AccountModal';
+import QuickTradeModal from './components/QuickTradeModal';
+import NotificationToast from './components/NotificationToast';
 
 // --- Pure SVG Financial Icons ---
 const Icons = {
@@ -161,6 +176,34 @@ function generateCandles(count = 65) {
 }
 
 export default function App() {
+  const { currentUser, openAuthModal, addToast, updateProfile } = useAuth();
+  const { isBookmarked, toggleBookmark, signals, setIsAdminModalOpen } = useSignals();
+  const [activePage, setActivePage] = useState(() => {
+    const hash = window.location.hash.replace('#', '');
+    if (['home', 'terminal', 'login', 'register', 'signals', 'bookmarks', 'markets', 'pricing'].includes(hash)) {
+      return hash;
+    }
+    return 'home';
+  });
+  const [isTradeModalOpen, setIsTradeModalOpen] = useState(false);
+
+  // Sync hash changes
+  useEffect(() => {
+    const handleHashChange = () => {
+      const hash = window.location.hash.replace('#', '');
+      if (hash && ['home', 'terminal', 'login', 'register', 'signals', 'bookmarks', 'markets', 'pricing'].includes(hash)) {
+        setActivePage(hash);
+      }
+    };
+    window.addEventListener('hashchange', handleHashChange);
+    return () => window.removeEventListener('hashchange', handleHashChange);
+  }, []);
+
+  const handlePageChange = (page) => {
+    setActivePage(page);
+    window.location.hash = page;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
   const [candles, setCandles] = useState(() => generateCandles(65));
   const [activeTimeframe, setActiveTimeframe] = useState('1H');
   const [hoveredCandle, setHoveredCandle] = useState(null);
@@ -181,6 +224,32 @@ export default function App() {
     }, 1800);
     return () => clearInterval(interval);
   }, []);
+
+  // Quick action trading handlers with Auth verification
+  const handleExecuteBuyTSLA = () => {
+    if (!currentUser) {
+      openAuthModal('login', 'Please sign in to execute live or paper trading orders.');
+      return;
+    }
+    const cost = 10 * livePrice;
+    if (currentUser.balance < cost) {
+      addToast(`Insufficient cash: Order requires $${cost.toFixed(2)}, current balance is $${currentUser.balance.toFixed(2)}`, 'error');
+      return;
+    }
+    updateProfile({
+      balance: currentUser.balance - cost,
+      buyingPower: Math.max(0, (currentUser.balance - cost) * 2)
+    });
+    addToast(`Order Executed! Bought 10 TSLA @ $${livePrice.toFixed(2)} for $${cost.toLocaleString('en-US', { minimumFractionDigits: 2 })}`, 'success');
+  };
+
+  const handleSetAlert = () => {
+    if (!currentUser) {
+      openAuthModal('login', 'Please sign in to configure institutional algorithmic alerts.');
+      return;
+    }
+    addToast('Institutional Resistance Alert Set: Active for TSLA @ $141.00', 'info');
+  };
 
   // Timeframe change handler
   const handleTimeframeChange = (tf) => {
@@ -418,77 +487,155 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-800 font-sans antialiased selection:bg-blue-100">
+    <div className="min-h-screen bg-slate-50 text-slate-800 font-sans antialiased selection:bg-blue-100 flex flex-col">
       
-      {/* 1. TOP INSTITUTIONAL NAVIGATION BAR */}
-      <header className="bg-white border-b border-slate-200 px-6 py-3 sticky top-0 z-30 shadow-xs">
-        <div className="max-w-[1680px] mx-auto flex items-center justify-between gap-4">
+      {/* 1. GLOBAL TOP INSTITUTIONAL NAVIGATION */}
+      <Navbar
+        activePage={activePage}
+        setActivePage={handlePageChange}
+        onOpenTrade={() => setIsTradeModalOpen(true)}
+      />
+
+      {/* 2. PAGE ROUTING */}
+      {activePage === 'home' && (
+        <HomePage onNavigate={handlePageChange} />
+      )}
+
+      {activePage === 'login' && (
+        <LoginPage onNavigate={handlePageChange} />
+      )}
+
+      {activePage === 'register' && (
+        <RegisterPage onNavigate={handlePageChange} />
+      )}
+
+      {activePage === 'signals' && (
+        <SignalsPage onNavigate={handlePageChange} onOpenTrade={() => setIsTradeModalOpen(true)} />
+      )}
+
+      {activePage === 'bookmarks' && (
+        <BookmarksPage onNavigate={handlePageChange} onOpenTrade={() => setIsTradeModalOpen(true)} />
+      )}
+
+      {activePage === 'markets' && (
+        <MarketsPage onNavigate={handlePageChange} />
+      )}
+
+      {activePage === 'pricing' && (
+        <PricingPage onNavigate={handlePageChange} />
+      )}
+
+      {activePage === 'terminal' && (
+        <div className="flex-1 animate-in fade-in duration-150">
           
-          {/* Logo & Symbol Selector */}
-          <div className="flex items-center gap-6">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center text-white font-bold shadow-xs">
-                <Icons.Activity />
-              </div>
-              <div>
-                <span className="font-extrabold tracking-tight text-slate-900 text-base">NEXUS</span>
-                <span className="text-xs font-semibold uppercase tracking-wider text-blue-600 ml-1.5 px-1.5 py-0.5 bg-blue-50 border border-blue-200 rounded">LIGHT PRO</span>
-              </div>
-            </div>
+          {/* TERMINAL SECONDARY METRICS SUB-BAR */}
+          <div className="bg-white border-b border-slate-200 px-6 py-2.5 shadow-2xs">
+            <div className="max-w-[1680px] mx-auto flex flex-wrap items-center justify-between gap-4">
+              
+              {/* Asset Pill & Bookmark Button */}
+              <div className="flex items-center gap-2.5">
+                <div className="flex items-center gap-2 bg-slate-100 hover:bg-slate-200/80 border border-slate-200 rounded-lg px-3 py-1.5 transition">
+                  <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></div>
+                  <div>
+                    <span className="text-xs font-bold text-slate-900 tracking-wide">TSLA</span>
+                    <span className="text-[11px] text-slate-500 font-medium ml-2">Tesla, Inc. · NASDAQ</span>
+                  </div>
+                </div>
 
-            <div className="h-5 w-px bg-slate-200 hidden sm:block"></div>
+                <span className="hidden sm:inline-block text-xs font-mono font-bold text-emerald-600 bg-emerald-50 px-2 py-1 rounded-md border border-emerald-200">
+                  ${livePrice.toFixed(2)} (+2.40%)
+                </span>
 
-            {/* Asset Pill */}
-            <div className="flex items-center gap-3 bg-slate-100/80 hover:bg-slate-100 border border-slate-200/90 rounded-lg px-3.5 py-1.5 transition">
-              <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></div>
-              <div>
-                <span className="text-sm font-bold text-slate-900 tracking-wide">TSLA</span>
-                <span className="text-xs text-slate-500 font-medium ml-2">Tesla, Inc. · NASDAQ</span>
+                {/* Bookmark Toggle Button for TSLA */}
+                <button
+                  onClick={() => toggleBookmark('TSLA')}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer border ${
+                    isBookmarked('TSLA')
+                      ? 'bg-amber-50 text-amber-900 border-amber-300 shadow-2xs'
+                      : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-300'
+                  }`}
+                  title="Bookmark TSLA to receive live Buy/Sell signals in your Watchlist"
+                >
+                  <span className={isBookmarked('TSLA') ? 'text-amber-500 text-sm' : 'text-slate-400 text-sm'}>★</span>
+                  <span>{isBookmarked('TSLA') ? 'Bookmarked' : 'Bookmark TSLA'}</span>
+                </button>
+
+                {/* Active Platform Signal Indicator for TSLA */}
+                {signals['TSLA'] ? (
+                  <button
+                    onClick={() => handlePageChange('bookmarks')}
+                    className={`hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold border transition cursor-pointer ${
+                      signals['TSLA'].action === 'BUY'
+                        ? 'bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100'
+                        : 'bg-rose-50 text-rose-800 border-rose-300 hover:bg-rose-100'
+                    }`}
+                    title="Click to view in Bookmarks Watchlist"
+                  >
+                    <span className={`w-2 h-2 rounded-full ${signals['TSLA'].action === 'BUY' ? 'bg-emerald-500' : 'bg-rose-500'} animate-pulse`}></span>
+                    <span>SIGNAL: {signals['TSLA'].action} ({signals['TSLA'].action === 'BUY' ? 'GREEN' : 'RED'})</span>
+                  </button>
+                ) : (
+                  <button
+                    onClick={() => handlePageChange('bookmarks')}
+                    className="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold border border-slate-300 bg-slate-100 text-slate-600 hover:bg-slate-200 transition cursor-pointer"
+                    title="No signal issued yet by admin. Click to view Watchlist."
+                  >
+                    <span className="w-2 h-2 rounded-full bg-slate-400"></span>
+                    <span>SIGNAL: WAITING (NEUTRAL)</span>
+                  </button>
+                )}
               </div>
+
+              {/* Quick Metrics Bar */}
+              <div className="hidden lg:flex items-center gap-6 text-xs">
+                <div>
+                  <span className="text-slate-400 block font-medium text-[10px]">MARKET STATUS</span>
+                  <span className="font-semibold text-emerald-600 flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> LIVE · NASDAQ
+                  </span>
+                </div>
+                <div className="h-6 w-px bg-slate-200"></div>
+                <div>
+                  <span className="text-slate-400 block font-medium text-[10px]">24H HIGH / LOW</span>
+                  <span className="font-semibold font-mono text-slate-700">$141.20 / $122.90</span>
+                </div>
+                <div className="h-6 w-px bg-slate-200"></div>
+                <div>
+                  <span className="text-slate-400 block font-medium text-[10px]">VOLUME</span>
+                  <span className="font-semibold font-mono text-slate-700">84.62M shares</span>
+                </div>
+                <div className="h-6 w-px bg-slate-200"></div>
+                <div>
+                  <span className="text-slate-400 block font-medium text-[10px]">SERVER TIME</span>
+                  <span className="font-semibold font-mono text-slate-600">EST 14:22:18</span>
+                </div>
+              </div>
+
+              {/* Fast Action */}
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setIsAdminModalOpen(true)}
+                  className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 active:scale-95 text-white text-xs font-bold rounded-lg shadow-sm transition flex items-center gap-1.5 cursor-pointer"
+                  title="Dispatch Admin Signal"
+                >
+                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                  <span>⚡ Admin Signal</span>
+                </button>
+
+                <button
+                  onClick={() => setIsTradeModalOpen(true)}
+                  className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-xs font-bold rounded-lg shadow-sm transition flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Icons.Zap />
+                  <span>Trade TSLA</span>
+                </button>
+              </div>
+
             </div>
           </div>
 
-          {/* Quick Metrics Bar */}
-          <div className="hidden lg:flex items-center gap-7 text-xs">
-            <div>
-              <span className="text-slate-400 block font-medium">MARKET STATUS</span>
-              <span className="font-semibold text-emerald-600 flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> LIVE · NASDAQ
-              </span>
-            </div>
-            <div className="h-7 w-px bg-slate-200"></div>
-            <div>
-              <span className="text-slate-400 block font-medium">24H HIGH / LOW</span>
-              <span className="font-semibold font-mono text-slate-700">$141.20 / $122.90</span>
-            </div>
-            <div className="h-7 w-px bg-slate-200"></div>
-            <div>
-              <span className="text-slate-400 block font-medium">VOLUME</span>
-              <span className="font-semibold font-mono text-slate-700">84.62M shares</span>
-            </div>
-            <div className="h-7 w-px bg-slate-200"></div>
-            <div>
-              <span className="text-slate-400 block font-medium">SERVER TIME</span>
-              <span className="font-semibold font-mono text-slate-600">EST 14:22:18</span>
-            </div>
-          </div>
-
-          {/* User Portfolio & Action */}
-          <div className="flex items-center gap-3">
-            <div className="text-right hidden md:block">
-              <span className="text-xs text-slate-400 block font-medium">DEMO PORTFOLIO</span>
-              <span className="text-sm font-bold font-mono text-slate-800">$128,450.00</span>
-            </div>
-            <button className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 active:scale-98 text-white text-xs font-semibold rounded-lg shadow-sm transition flex items-center gap-1.5">
-              <Icons.Zap /> Quick Trade
-            </button>
-          </div>
-
-        </div>
-      </header>
-
-      {/* MAIN CONTAINER */}
-      <main className="max-w-[1680px] mx-auto p-4 sm:p-6 space-y-6">
+          {/* MAIN CONTAINER */}
+          <main className="max-w-[1680px] mx-auto p-4 sm:p-6 space-y-6">
 
         {/* 2. TICKER HEADER & REALTIME PRICE BAR */}
         <section className="bg-white rounded-xl border border-slate-200/90 p-5 shadow-xs">
@@ -1009,10 +1156,18 @@ export default function App() {
             </div>
 
             <div className="flex items-center gap-3">
-              <button className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 active:scale-98 text-white font-bold text-xs rounded-lg shadow-sm transition">
-                Execute Buy TSLA @ $138.45
+              <button
+                onClick={handleExecuteBuyTSLA}
+                className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 active:scale-98 text-white font-bold text-xs rounded-lg shadow-sm transition flex items-center gap-1.5 cursor-pointer"
+              >
+                <Icons.TrendingUp />
+                Execute Buy TSLA @ ${livePrice.toFixed(2)}
               </button>
-              <button className="px-4 py-2 bg-slate-700 hover:bg-slate-600 active:scale-98 text-slate-200 font-semibold text-xs rounded-lg transition border border-slate-600">
+              <button
+                onClick={handleSetAlert}
+                className="px-4 py-2 bg-slate-700 hover:bg-slate-600 active:scale-98 text-slate-200 font-semibold text-xs rounded-lg transition border border-slate-600 flex items-center gap-1.5 cursor-pointer"
+              >
+                <Icons.Zap />
                 Set Alert @ $141.00 Resistance
               </button>
             </div>
@@ -1035,6 +1190,20 @@ export default function App() {
           </div>
         </div>
       </footer>
+
+        </div>
+      )}
+
+      {/* 5. AUTHENTICATION, SIGNALS ADMIN & TRADING MODALS */}
+      <SignalAdminModal />
+      <AuthModal />
+      <AccountModal />
+      <QuickTradeModal
+        isOpen={isTradeModalOpen}
+        onClose={() => setIsTradeModalOpen(false)}
+        currentPrice={livePrice}
+      />
+      <NotificationToast />
 
     </div>
   );
