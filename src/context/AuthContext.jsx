@@ -1,14 +1,13 @@
-import React, { createContext, useState, useEffect } from 'react';
-
-const AuthContext = createContext(null);
+import React, { useState, useEffect } from 'react';
+import { AuthContext } from './authContextDef';
 
 const DEFAULT_USERS = [
   {
     id: 'usr_demo_1',
     name: 'Alex Vance',
-    email: 'demo@nexus.com',
+    email: 'demo@sharkstruefind.com',
     password: 'trade123',
-    accountNumber: 'NX-892410',
+    accountNumber: 'STF-892410',
     tier: 'PRO TRADER',
     balance: 128450.00,
     buyingPower: 256900.00,
@@ -22,9 +21,9 @@ const DEFAULT_USERS = [
   {
     id: 'usr_demo_2',
     name: 'Sarah Jenkins',
-    email: 'sarah@nexus.com',
+    email: 'sarah@sharkstruefind.com',
     password: 'trade123',
-    accountNumber: 'NX-771902',
+    accountNumber: 'STF-771902',
     tier: 'ELITE VIP',
     balance: 485200.00,
     buyingPower: 970400.00,
@@ -40,7 +39,7 @@ const DEFAULT_USERS = [
 export function AuthProvider({ children }) {
   const [users, setUsers] = useState(() => {
     try {
-      const stored = localStorage.getItem('nexus_trader_users');
+      const stored = localStorage.getItem('stf_users') || localStorage.getItem('nexus_trader_users');
       if (stored) {
         return JSON.parse(stored);
       }
@@ -52,7 +51,7 @@ export function AuthProvider({ children }) {
 
   const [currentUser, setCurrentUser] = useState(() => {
     try {
-      const stored = localStorage.getItem('nexus_current_user');
+      const stored = localStorage.getItem('stf_current_user') || localStorage.getItem('nexus_current_user');
       if (stored) {
         return JSON.parse(stored);
       }
@@ -77,6 +76,7 @@ export function AuthProvider({ children }) {
   // Save users to localStorage whenever updated
   useEffect(() => {
     try {
+      localStorage.setItem('stf_users', JSON.stringify(users));
       localStorage.setItem('nexus_trader_users', JSON.stringify(users));
     } catch (e) {
       console.error('Failed to sync users to storage:', e);
@@ -87,8 +87,10 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     try {
       if (currentUser) {
+        localStorage.setItem('stf_current_user', JSON.stringify(currentUser));
         localStorage.setItem('nexus_current_user', JSON.stringify(currentUser));
       } else {
+        localStorage.removeItem('stf_current_user');
         localStorage.removeItem('nexus_current_user');
       }
     } catch (e) {
@@ -136,9 +138,9 @@ export function AuthProvider({ children }) {
     }
 
     if (rememberMe) {
-      localStorage.setItem('nexus_remember_me', 'true');
+      localStorage.setItem('stf_remember_me', 'true');
     } else {
-      localStorage.removeItem('nexus_remember_me');
+      localStorage.removeItem('stf_remember_me');
     }
 
     setCurrentUser(matched);
@@ -177,7 +179,7 @@ export function AuthProvider({ children }) {
       email: cleanEmail,
       password: cleanPass,
       phone: phone?.trim() || '+1 (555) 000-0000',
-      accountNumber: `NX-${randomNum}`,
+      accountNumber: `STF-${randomNum}`,
       tier: 'PRO TRADER',
       balance: 100000.00, // Starting simulated paper trade balance
       buyingPower: 200000.00,
@@ -192,13 +194,13 @@ export function AuthProvider({ children }) {
     setUsers(updatedUsers);
     setCurrentUser(newUser);
     closeAuthModal();
-    addToast(`Account created successfully! Welcome to Nexus, ${newUser.name}. Paper trading balance of $100,000.00 credited.`, 'success');
+    addToast(`Account created successfully! Welcome to Sharks TrueFind, ${newUser.name}. Paper trading balance of $100,000.00 credited.`, 'success');
     return newUser;
   };
 
   // Quick 1-Click Demo Login
-  const demoLogin = (email = 'demo@nexus.com') => {
-    const demo = users.find((u) => u.email === email) || DEFAULT_USERS[0];
+  const demoLogin = (email = 'demo@sharkstruefind.com') => {
+    const demo = users.find((u) => u.email === email || (email.startsWith('demo') && u.email.startsWith('demo')) || (email.startsWith('sarah') && u.email.startsWith('sarah'))) || DEFAULT_USERS[0];
     setCurrentUser(demo);
     closeAuthModal();
     addToast(`Logged in as ${demo.name} (${demo.tier}). Ready to trade.`, 'info');

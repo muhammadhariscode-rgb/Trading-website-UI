@@ -7,14 +7,20 @@ import {
   FINNHUB_SECRET_KEY
 } from '../services/buffettApi';
 
-export default function BuffettPage({ onNavigate }) {
+export default function BuffettPage({ onNavigate, initialSymbol = 'TSLA' }) {
   const { addToast } = useAuth();
   const { toggleBookmark, isBookmarked, dispatchAdminSignal } = useSignals();
 
-  const [activeSymbol, setActiveSymbol] = useState('TSLA');
+  const [activeSymbol, setActiveSymbol] = useState(initialSymbol || 'TSLA');
   const [searchInput, setSearchInput] = useState('');
   const [stockData, setStockData] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    if (initialSymbol) {
+      setActiveSymbol(initialSymbol);
+    }
+  }, [initialSymbol]);
 
   const presetStocks = [
     { symbol: 'TSLA', label: 'TSLA · Tesla', note: 'Growth vs Value' },
@@ -22,7 +28,13 @@ export default function BuffettPage({ onNavigate }) {
     { symbol: 'KO', label: 'KO · Coca-Cola', note: 'Legendary Moat' },
     { symbol: 'AXP', label: 'AXP · American Express', note: 'Financial Network' },
     { symbol: 'BAC', label: 'BAC · Bank of America', note: 'Deep Value Banking' },
-    { symbol: 'NVDA', label: 'NVDA · Nvidia', note: 'AI Moat vs P/E' }
+    { symbol: 'NVDA', label: 'NVDA · Nvidia', note: 'AI Moat vs P/E' },
+    { symbol: 'MSFT', label: 'MSFT · Microsoft', note: 'Enterprise Cloud Moat' },
+    { symbol: 'AMZN', label: 'AMZN · Amazon', note: 'AWS Cash Generation' },
+    { symbol: 'GOOGL', label: 'GOOGL · Alphabet', note: 'Search Monopoly Moat' },
+    { symbol: 'META', label: 'META · Meta Platforms', note: 'High Operating Margins' },
+    { symbol: 'AMD', label: 'AMD · Micro Devices', note: 'Semiconductor Growth' },
+    { symbol: 'PLTR', label: 'PLTR · Palantir', note: 'Defense & AI Software' }
   ];
 
   useEffect(() => {

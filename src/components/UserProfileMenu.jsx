@@ -174,11 +174,11 @@ export default function UserProfileMenu({ onQuickTrade }) {
                 <button
                   type="button"
                   onClick={() => {
-                    demoLogin('demo@nexus.com');
+                    demoLogin('demo@sharkstruefind.com');
                     setIsDropdownOpen(false);
                   }}
                   className={`flex-1 text-[11px] font-semibold py-1 px-2 rounded-lg border transition ${
-                    currentUser.email === 'demo@nexus.com'
+                    currentUser.email.startsWith('demo')
                       ? 'bg-blue-50 border-blue-300 text-blue-700'
                       : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
                   }`}
@@ -188,11 +188,11 @@ export default function UserProfileMenu({ onQuickTrade }) {
                 <button
                   type="button"
                   onClick={() => {
-                    demoLogin('sarah@nexus.com');
+                    demoLogin('sarah@sharkstruefind.com');
                     setIsDropdownOpen(false);
                   }}
                   className={`flex-1 text-[11px] font-semibold py-1 px-2 rounded-lg border transition ${
-                    currentUser.email === 'sarah@nexus.com'
+                    currentUser.email.startsWith('sarah')
                       ? 'bg-blue-50 border-blue-300 text-blue-700'
                       : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
                   }`}

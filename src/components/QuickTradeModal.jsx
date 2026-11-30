@@ -1,7 +1,13 @@
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 
-export default function QuickTradeModal({ isOpen, onClose, currentPrice = 138.45 }) {
+export default function QuickTradeModal({
+  isOpen,
+  onClose,
+  symbol = 'TSLA',
+  currentPrice = 138.45,
+  onTradeFilled
+}) {
   const { currentUser, openAuthModal, addToast, updateProfile } = useAuth();
 
   const [side, setSide] = useState('buy'); // 'buy' | 'sell'
@@ -19,12 +25,15 @@ export default function QuickTradeModal({ isOpen, onClose, currentPrice = 138.45
     // Check auth
     if (!currentUser) {
       onClose();
-      openAuthModal('login', 'Please sign in or create an account to execute trades.');
+      openAuthModal('login', `Please sign in or create an account to execute trades for ${symbol}.`);
       return;
     }
 
     if (side === 'buy' && totalCost > currentUser.balance) {
-      addToast(`Insufficient funds. Trade requires $${totalCost.toFixed(2)} but cash balance is $${currentUser.balance.toFixed(2)}`, 'error');
+      addToast(
+        `Insufficient funds. Trade requires $${totalCost.toFixed(2)} but cash balance is $${currentUser.balance.toFixed(2)}`,
+        'error'
+      );
       return;
     }
 
@@ -32,21 +41,37 @@ export default function QuickTradeModal({ isOpen, onClose, currentPrice = 138.45
 
     setTimeout(() => {
       setIsSubmitting(false);
-      const newBalance = side === 'buy'
-        ? currentUser.balance - totalCost
-        : currentUser.balance + totalCost;
+      const newBalance =
+        side === 'buy'
+          ? currentUser.balance - totalCost
+          : currentUser.balance + totalCost;
 
       updateProfile({
         balance: Math.max(0, newBalance),
         buyingPower: Math.max(0, newBalance * 2)
       });
 
+      const tradeRecord = {
+        id: `ord_${Date.now()}`,
+        symbol,
+        side,
+        shares,
+        price: currentPrice,
+        cost: totalCost,
+        type: orderType,
+        timestamp: new Date().toLocaleTimeString()
+      };
+
+      if (onTradeFilled) {
+        onTradeFilled(tradeRecord);
+      }
+
       addToast(
-        `Order Filled! ${side.toUpperCase()} ${shares} TSLA @ $${currentPrice.toFixed(2)} ($${totalCost.toLocaleString('en-US', { minimumFractionDigits: 2 })})`,
+        `Order Filled! ${side.toUpperCase()} ${shares} ${symbol} @ $${currentPrice.toFixed(2)} ($${totalCost.toLocaleString('en-US', { minimumFractionDigits: 2 })})`,
         'success'
       );
       onClose();
-    }, 700);
+    }, 600);
   };
 
   return (
@@ -59,11 +84,11 @@ export default function QuickTradeModal({ isOpen, onClose, currentPrice = 138.45
         <div className="bg-slate-900 text-white p-4 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <span className="font-bold text-sm tracking-tight">Institutional Order Ticket</span>
-            <span className="text-[10px] font-mono text-emerald-400 bg-emerald-950/80 px-1.5 py-0.5 rounded border border-emerald-800">
-              TSLA · $138.45
+            <span className="text-[10px] font-mono text-emerald-400 bg-emerald-950/80 px-2 py-0.5 rounded border border-emerald-800">
+              {symbol} · ${typeof currentPrice === 'number' ? currentPrice.toFixed(2) : currentPrice}
             </span>
           </div>
-          <button onClick={onClose} className="text-slate-400 hover:text-white transition">
+          <button onClick={onClose} className="text-slate-400 hover:text-white transition cursor-pointer">
             <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
               <line x1="18" y1="6" x2="6" y2="18"></line>
               <line x1="6" y1="6" x2="18" y2="18"></line>
@@ -79,7 +104,7 @@ export default function QuickTradeModal({ isOpen, onClose, currentPrice = 138.45
             <button
               type="button"
               onClick={() => setSide('buy')}
-              className={`py-1.5 text-xs font-bold rounded-lg transition ${
+              className={`py-1.5 text-xs font-bold rounded-lg transition cursor-pointer ${
                 side === 'buy'
                   ? 'bg-emerald-600 text-white shadow'
                   : 'text-slate-600 hover:text-slate-900'
@@ -90,7 +115,7 @@ export default function QuickTradeModal({ isOpen, onClose, currentPrice = 138.45
             <button
               type="button"
               onClick={() => setSide('sell')}
-              className={`py-1.5 text-xs font-bold rounded-lg transition ${
+              className={`py-1.5 text-xs font-bold rounded-lg transition cursor-pointer ${
                 side === 'sell'
                   ? 'bg-rose-600 text-white shadow'
                   : 'text-slate-600 hover:text-slate-900'
@@ -107,14 +132,14 @@ export default function QuickTradeModal({ isOpen, onClose, currentPrice = 138.45
               <button
                 type="button"
                 onClick={() => setOrderType('market')}
-                className={`px-2 py-0.5 rounded ${orderType === 'market' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500'}`}
+                className={`px-2 py-0.5 rounded cursor-pointer ${orderType === 'market' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500'}`}
               >
                 Market
               </button>
               <button
                 type="button"
                 onClick={() => setOrderType('limit')}
-                className={`px-2 py-0.5 rounded ${orderType === 'limit' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500'}`}
+                className={`px-2 py-0.5 rounded cursor-pointer ${orderType === 'limit' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500'}`}
               >
                 Limit
               </button>
@@ -126,14 +151,14 @@ export default function QuickTradeModal({ isOpen, onClose, currentPrice = 138.45
             <div className="flex justify-between items-center text-xs font-semibold text-slate-700 mb-1">
               <span>Quantity (Shares)</span>
               <span className="text-[11px] font-mono text-slate-500">
-                TSLA @ ${currentPrice.toFixed(2)}
+                {symbol} @ ${typeof currentPrice === 'number' ? currentPrice.toFixed(2) : currentPrice}
               </span>
             </div>
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => setShares(Math.max(1, shares - 5))}
-                className="w-9 h-9 flex items-center justify-center bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-lg"
+                className="w-9 h-9 flex items-center justify-center bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-lg cursor-pointer"
               >
                 -
               </button>
@@ -148,7 +173,7 @@ export default function QuickTradeModal({ isOpen, onClose, currentPrice = 138.45
               <button
                 type="button"
                 onClick={() => setShares(shares + 5)}
-                className="w-9 h-9 flex items-center justify-center bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-lg"
+                className="w-9 h-9 flex items-center justify-center bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-lg cursor-pointer"
               >
                 +
               </button>
@@ -160,7 +185,7 @@ export default function QuickTradeModal({ isOpen, onClose, currentPrice = 138.45
                   key={num}
                   type="button"
                   onClick={() => setShares(num)}
-                  className={`text-[11px] font-semibold py-1 rounded-md border ${
+                  className={`text-[11px] font-semibold py-1 rounded-md border cursor-pointer ${
                     shares === num
                       ? 'bg-blue-50 border-blue-400 text-blue-700 font-bold'
                       : 'border-slate-200 text-slate-600 hover:bg-slate-50'

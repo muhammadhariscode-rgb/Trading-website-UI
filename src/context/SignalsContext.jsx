@@ -1,7 +1,6 @@
-import React, { createContext, useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAuth } from './AuthContext';
-
-const SignalsContext = createContext(null);
+import { SignalsContext } from './signalsContextDef';
 
 // Initially NO SIGNALS exist. Until admin/platform dispatches a signal, assets stay in "Waiting for Signal" (neutral).
 const DEFAULT_SIGNALS = {};
@@ -13,7 +12,7 @@ export function SignalsProvider({ children }) {
   // Bookmarks state (saved in localStorage)
   const [bookmarks, setBookmarks] = useState(() => {
     try {
-      const stored = localStorage.getItem('nexus_user_bookmarks');
+      const stored = localStorage.getItem('stf_user_bookmarks') || localStorage.getItem('nexus_user_bookmarks');
       if (stored) {
         return JSON.parse(stored);
       }
@@ -26,7 +25,7 @@ export function SignalsProvider({ children }) {
   // Platform Signals state: Empty by default until Admin or Platform explicitly dispatches a signal!
   const [signals, setSignals] = useState(() => {
     try {
-      const stored = localStorage.getItem('nexus_platform_signals_v2');
+      const stored = localStorage.getItem('stf_platform_signals') || localStorage.getItem('nexus_platform_signals_v2');
       if (stored) {
         return JSON.parse(stored);
       }
@@ -43,6 +42,7 @@ export function SignalsProvider({ children }) {
   // Sync bookmarks to localStorage
   useEffect(() => {
     try {
+      localStorage.setItem('stf_user_bookmarks', JSON.stringify(bookmarks));
       localStorage.setItem('nexus_user_bookmarks', JSON.stringify(bookmarks));
     } catch (e) {
       console.error('Failed to sync bookmarks:', e);
@@ -52,6 +52,7 @@ export function SignalsProvider({ children }) {
   // Sync signals to localStorage
   useEffect(() => {
     try {
+      localStorage.setItem('stf_platform_signals', JSON.stringify(signals));
       localStorage.setItem('nexus_platform_signals_v2', JSON.stringify(signals));
     } catch (e) {
       console.error('Failed to sync platform signals:', e);

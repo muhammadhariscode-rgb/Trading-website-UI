@@ -40,7 +40,7 @@ export default function LoginPage({ onNavigate }) {
     }
   };
 
-  const handleDemoSignIn = (demoEmail = 'demo@nexus.com') => {
+  const handleDemoSignIn = (demoEmail = 'demo@sharkstruefind.com') => {
     demoLogin(demoEmail);
     onNavigate('terminal');
   };
@@ -62,7 +62,7 @@ export default function LoginPage({ onNavigate }) {
                   <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
                 </svg>
               </div>
-              <span className="font-extrabold tracking-tight text-lg text-white">NEXUS TERMINAL</span>
+              <span className="font-extrabold tracking-tight text-lg text-white">SHARKS TRUEFIND</span>
             </div>
 
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight text-white mb-3">
@@ -146,12 +146,12 @@ export default function LoginPage({ onNavigate }) {
                       <span className="text-xs font-bold text-blue-950">1-Click Demo Account</span>
                     </div>
                     <p className="text-[11px] text-blue-700 mt-0.5">
-                      <strong className="font-mono">demo@nexus.com</strong> (Alex Vance, $128k balance)
+                      <strong className="font-mono">demo@sharkstruefind.com</strong> (Alex Vance, $128k balance)
                     </p>
                   </div>
                   <button
                     type="button"
-                    onClick={() => handleDemoSignIn('demo@nexus.com')}
+                    onClick={() => handleDemoSignIn('demo@sharkstruefind.com')}
                     className="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-xs rounded-xl shadow-sm transition whitespace-nowrap cursor-pointer"
                   >
                     ⚡ Instant Login
@@ -202,7 +202,7 @@ export default function LoginPage({ onNavigate }) {
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="demo@nexus.com"
+                    placeholder="demo@sharkstruefind.com"
                     className="w-full pl-10 pr-4 py-2.5 text-xs bg-slate-50 focus:bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono text-slate-900 transition"
                   />
                 </div>
@@ -290,7 +290,7 @@ export default function LoginPage({ onNavigate }) {
                     <span>Authenticating Terminal...</span>
                   </>
                 ) : (
-                  <span>{isForgotMode ? 'Send Reset Passcode' : 'Sign In to Nexus Terminal'}</span>
+                  <span>{isForgotMode ? 'Send Reset Passcode' : 'Sign In to Sharks TrueFind'}</span>
                 )}
               </button>
 
@@ -325,7 +325,7 @@ export default function LoginPage({ onNavigate }) {
                   <span>Want VIP Fund Manager access?</span>
                   <button
                     type="button"
-                    onClick={() => handleDemoSignIn('sarah@nexus.com')}
+                    onClick={() => handleDemoSignIn('sarah@sharkstruefind.com')}
                     className="font-bold text-emerald-600 hover:text-emerald-700 transition cursor-pointer"
                   >
                     Login as Sarah ($485k VIP)

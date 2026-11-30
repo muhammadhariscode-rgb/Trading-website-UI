@@ -135,7 +135,7 @@ export default function AuthModal() {
               </svg>
             </div>
             <div>
-              <span className="font-extrabold text-base tracking-tight">NEXUS TERMINAL</span>
+              <span className="font-extrabold text-base tracking-tight">SHARKS TRUEFIND</span>
               <span className="text-[10px] font-mono font-bold text-blue-400 ml-2 px-1.5 py-0.5 bg-blue-900/60 border border-blue-700/50 rounded uppercase">
                 SECURE AUTH
               </span>
@@ -143,7 +143,7 @@ export default function AuthModal() {
           </div>
 
           <h2 className="text-xl font-bold tracking-tight text-white mt-2">
-            {tab === 'login' && 'Sign In to Nexus Trading'}
+            {tab === 'login' && 'Sign In to Sharks TrueFind'}
             {tab === 'register' && 'Create Institutional Account'}
             {tab === 'forgot' && 'Reset Password & Access'}
           </h2>
@@ -207,12 +207,12 @@ export default function AuthModal() {
                     Quick 1-Click Demo Login
                   </div>
                   <div className="text-[11px] text-blue-700 mt-0.5">
-                    demo@nexus.com · pass: trade123
+                    demo@sharkstruefind.com · pass: trade123
                   </div>
                 </div>
                 <button
                   type="button"
-                  onClick={() => demoLogin('demo@nexus.com')}
+                  onClick={() => demoLogin('demo@sharkstruefind.com')}
                   className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-xs font-bold rounded-lg shadow-sm transition whitespace-nowrap"
                 >
                   ⚡ Fill & Enter
@@ -503,7 +503,7 @@ export default function AuthModal() {
               <div className="grid grid-cols-2 gap-2 mt-2">
                 <button
                   type="button"
-                  onClick={() => demoLogin('sarah@nexus.com')}
+                  onClick={() => demoLogin('sarah@sharkstruefind.com')}
                   className="flex items-center justify-center gap-2 py-2 px-3 border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl text-xs font-semibold transition"
                 >
                   <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
@@ -513,7 +513,7 @@ export default function AuthModal() {
                   type="button"
                   onClick={() => {
                     addToast('Connected via Institutional Trading Gateway (OAuth2 Mock)', 'info');
-                    demoLogin('demo@nexus.com');
+                    demoLogin('demo@sharkstruefind.com');
                   }}
                   className="flex items-center justify-center gap-2 py-2 px-3 border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl text-xs font-semibold transition"
                 >
@@ -537,7 +537,7 @@ export default function AuthModal() {
             </svg>
             256-Bit SSL Encrypted
           </span>
-          <span className="font-mono">Nexus v2.4</span>
+          <span className="font-mono">Sharks TrueFind v2.4</span>
         </div>
 
       </div>

@@ -41,13 +41,14 @@ export default function Navbar({ activePage, setActivePage, onOpenTrade }) {
             </div>
             <div className="text-left">
               <div className="flex items-center gap-1.5">
-                <span className="font-black tracking-tight text-slate-900 text-base">NEXUS</span>
-                <span className="text-[10px] font-extrabold uppercase tracking-wider text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200">
-                  PRO
+                <span className="font-black tracking-tight text-slate-900 text-base">SHARKS</span>
+                <span className="font-black tracking-tight text-blue-600 text-base">TRUEFIND</span>
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
+                  LIVE API
                 </span>
               </div>
               <span className="text-[10px] text-slate-400 font-medium block leading-none">
-                Quantitative Trading System
+                Algorithmic Intelligence Terminal
               </span>
             </div>
           </button>
@@ -99,7 +100,7 @@ export default function Navbar({ activePage, setActivePage, onOpenTrade }) {
           {/* Quick Demo Pill (Shown when logged out) */}
           {!currentUser && (
             <button
-              onClick={() => demoLogin('demo@nexus.com')}
+              onClick={() => demoLogin('demo@sharkstruefind.com')}
               className="hidden xl:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold transition cursor-pointer"
               title="One-click test as Alex Vance ($128k balance)"
             >
@@ -205,7 +206,7 @@ export default function Navbar({ activePage, setActivePage, onOpenTrade }) {
           {!currentUser && (
             <div className="pt-3 border-t border-slate-100 flex flex-col gap-2">
               <button
-                onClick={() => { demoLogin('demo@nexus.com'); setMobileMenuOpen(false); }}
+                onClick={() => { demoLogin('demo@sharkstruefind.com'); setMobileMenuOpen(false); }}
                 className="w-full py-2 px-3 text-xs font-bold text-emerald-700 bg-emerald-50 rounded-lg border border-emerald-200 text-center"
               >
                 ⚡ 1-Click Demo Login (Alex Vance)

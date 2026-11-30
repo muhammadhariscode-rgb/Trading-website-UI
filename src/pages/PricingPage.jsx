@@ -26,7 +26,7 @@ export default function PricingPage({ onNavigate }) {
     },
     {
       id: 'pro',
-      name: 'Nexus Pro Trader',
+      name: 'Sharks TrueFind Pro Trader',
       tagline: 'For active day traders and quantitative swing traders.',
       priceMonthly: '$29',
       priceAnnual: '$24',
@@ -43,7 +43,7 @@ export default function PricingPage({ onNavigate }) {
       cta: '⚡ Try Pro as Alex ($128k Demo)',
       popular: true,
       onAction: () => {
-        demoLogin('demo@nexus.com');
+        demoLogin('demo@sharkstruefind.com');
         onNavigate('terminal');
       }
     },
@@ -66,7 +66,7 @@ export default function PricingPage({ onNavigate }) {
       cta: 'Login as Sarah VIP ($485k)',
       popular: false,
       onAction: () => {
-        demoLogin('sarah@nexus.com');
+        demoLogin('sarah@sharkstruefind.com');
         onNavigate('terminal');
       }
     }
@@ -87,7 +87,7 @@ export default function PricingPage({ onNavigate }) {
     },
     {
       q: 'Is my data and session protected?',
-      a: 'Nexus utilizes 256-Bit SSL encryption, isolated browser session storage, and optional Two-Factor Authentication (2FA) for trade authorization.'
+      a: 'Sharks TrueFind utilizes 256-Bit SSL encryption, isolated browser session storage, and optional Two-Factor Authentication (2FA) for trade authorization.'
     }
   ];
 
@@ -223,7 +223,7 @@ export default function PricingPage({ onNavigate }) {
               Frequently Asked Questions
             </h2>
             <p className="text-xs text-slate-500 mt-1">
-              Everything you need to know about Nexus quantitative trading platform.
+              Everything you need to know about Sharks TrueFind quantitative trading platform.
             </p>
           </div>
 

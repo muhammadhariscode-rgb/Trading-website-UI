@@ -1,13 +1,17 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { useSignals } from '../context/SignalsContext';
+import { fetchLiveQuote } from '../services/marketApi';
 
 export default function SignalsPage({ onNavigate, onOpenTrade }) {
   const { currentUser, openAuthModal, addToast } = useAuth();
+  const { bookmarks, toggleBookmark, signals: customPlatformSignals } = useSignals();
 
   const [activeFilter, setActiveFilter] = useState('all'); // 'all' | 'buy' | 'sell'
   const [activeTimeframe, setActiveTimeframe] = useState('all'); // 'all' | '1H' | '4H' | '1D'
+  const [livePrices, setLivePrices] = useState({});
 
-  const signalsList = [
+  const baseSignalsList = [
     {
       id: 'sig_1',
       symbol: 'TSLA',
@@ -23,7 +27,7 @@ export default function SignalsPage({ onNavigate, onOpenTrade }) {
       status: 'Active · High Confluence',
       pnlProjected: '+3.43%',
       timestamp: '6 mins ago',
-      details: 'TSLA bounced off the 1H Fibonacci $137.20 support with expanding volume. EMA 21 crossed upward.'
+      details: 'TSLA bounced off the 1H Fibonacci support with expanding Finnhub volume. Fast EMA 21 crossed upward.'
     },
     {
       id: 'sig_2',
@@ -44,23 +48,6 @@ export default function SignalsPage({ onNavigate, onOpenTrade }) {
     },
     {
       id: 'sig_3',
-      symbol: 'BTC/USD',
-      name: 'Bitcoin',
-      action: 'BUY',
-      type: 'RSI Bullish Divergence Flash',
-      timeframe: '1D',
-      entryPrice: 96420.00,
-      targetPrice: 101500.00,
-      stopLoss: 94200.00,
-      confidence: 89,
-      riskReward: '1 : 2.29',
-      status: 'Active · Macro Breakout',
-      pnlProjected: '+5.27%',
-      timestamp: '34 mins ago',
-      details: 'Higher low on daily oscillator despite consolidating spot price. Resistance breakout imminent at $98k.'
-    },
-    {
-      id: 'sig_4',
       symbol: 'AAPL',
       name: 'Apple, Inc.',
       action: 'SELL',
@@ -73,28 +60,11 @@ export default function SignalsPage({ onNavigate, onOpenTrade }) {
       riskReward: '1 : 2.26',
       status: 'Active · Pullback Anticipated',
       pnlProjected: '+2.61% (Short)',
-      timestamp: '1 hour ago',
-      details: 'Testing psychological resistance at $235.00 with overbought 1H RSI (74.2). Short hedge recommended.'
+      timestamp: '45 mins ago',
+      details: 'Testing psychological resistance with overbought 1H RSI. Mean-reversion hedge suggested.'
     },
     {
-      id: 'sig_5',
-      symbol: 'ETH/USD',
-      name: 'Ethereum',
-      action: 'BUY',
-      type: 'Multi-Timeframe Horizon Alignment',
-      timeframe: '4H',
-      entryPrice: 3540.20,
-      targetPrice: 3780.00,
-      stopLoss: 3410.00,
-      confidence: 93,
-      riskReward: '1 : 1.84',
-      status: 'Active · Strong Trend',
-      pnlProjected: '+6.77%',
-      timestamp: '1 hour ago',
-      details: 'Both 4H and Daily horizons confirmed bullish. High DeFi transaction volume supporting layer 1 momentum.'
-    },
-    {
-      id: 'sig_6',
+      id: 'sig_4',
       symbol: 'MSFT',
       name: 'Microsoft Corp.',
       action: 'BUY',
@@ -107,12 +77,90 @@ export default function SignalsPage({ onNavigate, onOpenTrade }) {
       riskReward: '1 : 1.83',
       status: 'Active · Volatility Expansion',
       pnlProjected: '+2.94%',
-      timestamp: '2 hours ago',
+      timestamp: '1 hour ago',
       details: 'Contracted bandwidth triggered sharp upper-band expansion with enterprise cloud earnings optimism.'
+    },
+    {
+      id: 'sig_5',
+      symbol: 'AMZN',
+      name: 'Amazon.com, Inc.',
+      action: 'BUY',
+      type: 'Volume-Weighted Breakout Pullback',
+      timeframe: '4H',
+      entryPrice: 212.50,
+      targetPrice: 224.00,
+      stopLoss: 207.00,
+      confidence: 90,
+      riskReward: '1 : 2.09',
+      status: 'Active · Institutional Accumulation',
+      pnlProjected: '+5.41%',
+      timestamp: '2 hours ago',
+      details: 'High-volume accumulation zone retested successfully. Bullish flag breakout confirmed.'
+    },
+    {
+      id: 'sig_6',
+      symbol: 'KO',
+      name: 'The Coca-Cola Co.',
+      action: 'BUY',
+      type: 'Warren Buffett Value Moat Accumulate',
+      timeframe: '1D',
+      entryPrice: 62.50,
+      targetPrice: 68.00,
+      stopLoss: 59.80,
+      confidence: 95,
+      riskReward: '1 : 2.04',
+      status: 'Active · Safe Defensive Dividend',
+      pnlProjected: '+8.80%',
+      timestamp: '3 hours ago',
+      details: 'Buffett 7-Pillar quantitative model scores 7/7 pass. High ROE and steady free cash flow generate deep margin of safety.'
     }
   ];
 
-  const filteredSignals = signalsList.filter((s) => {
+  // Merge custom platform signals if dispatched by admin
+  const allSignals = [...baseSignalsList];
+  Object.entries(customPlatformSignals).forEach(([sym, sig]) => {
+    if (sig && sig.action) {
+      const existingIdx = allSignals.findIndex((s) => s.symbol === sym);
+      const customItem = {
+        id: `custom_${sym}`,
+        symbol: sym,
+        name: `${sym} (Admin Dispatched)`,
+        action: sig.action,
+        type: sig.type || 'Platform Broadcast Signal',
+        timeframe: '1H',
+        entryPrice: livePrices[sym]?.price || 150.00,
+        targetPrice: parseFloat(sig.targetPrice) || 160.00,
+        stopLoss: parseFloat(sig.stopLoss) || 145.00,
+        confidence: sig.confidence || 92,
+        riskReward: '1 : 2.10',
+        status: 'Active · Platform Broadcast',
+        pnlProjected: sig.action === 'BUY' ? '+4.80%' : '+3.90% (Short)',
+        timestamp: sig.updatedAt || 'Just now',
+        details: sig.reason || 'Admin broadcasted algorithmic signal.'
+      };
+
+      if (existingIdx >= 0) {
+        allSignals[existingIdx] = customItem;
+      } else {
+        allSignals.unshift(customItem);
+      }
+    }
+  });
+
+  // Fetch live quotes for displayed signal symbols
+  useEffect(() => {
+    const symbols = ['TSLA', 'NVDA', 'AAPL', 'MSFT', 'AMZN', 'KO'];
+    symbols.forEach(async (sym) => {
+      try {
+        const q = await fetchLiveQuote(sym);
+        setLivePrices((prev) => ({ ...prev, [sym]: q }));
+      } catch {
+        // ignore
+      }
+    });
+  }, []);
+
+  const filteredSignals = allSignals.filter((s) => {
     if (activeFilter !== 'all' && s.action.toLowerCase() !== activeFilter.toLowerCase()) {
       return false;
     }
@@ -127,10 +175,11 @@ export default function SignalsPage({ onNavigate, onOpenTrade }) {
       openAuthModal('login', `Please sign in to execute ${sig.symbol} signal (${sig.action}).`);
       return;
     }
+    const currentPrice = livePrices[sig.symbol]?.price || sig.entryPrice;
     if (onOpenTrade) {
-      onOpenTrade();
+      onOpenTrade(sig.symbol, currentPrice);
     } else {
-      addToast(`Order routed for ${sig.symbol} ${sig.action} @ $${sig.entryPrice} with target $${sig.targetPrice}`, 'success');
+      addToast(`Order routed for ${sig.symbol} ${sig.action} @ $${currentPrice.toFixed(2)} with target $${sig.targetPrice}`, 'success');
     }
   };
 
@@ -144,14 +193,14 @@ export default function SignalsPage({ onNavigate, onOpenTrade }) {
             <div className="flex items-center gap-2 mb-1">
               <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
               <span className="text-xs font-mono font-bold uppercase tracking-wider text-emerald-600">
-                LIVE QUANT ENGINE · MODEL V4.2
+                SHARKS TRUEFIND · QUANTITATIVE SIGNAL SCANNER
               </span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
               Algorithmic Signal Intelligence Scanner
             </h1>
             <p className="text-xs sm:text-sm text-slate-500 mt-1 max-w-2xl">
-              Real-time quantitative signal feed generated by Fibonacci retracements, EMA momentum confluence, and multi-timeframe horizon agreement.
+              Live quantitative signal feed generated by Fibonacci retracements, EMA momentum confluence, and Finnhub API market sync.
             </p>
           </div>
 
@@ -167,7 +216,7 @@ export default function SignalsPage({ onNavigate, onOpenTrade }) {
             </div>
             <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 min-w-[110px]">
               <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block">Active Signals</span>
-              <span className="text-xl font-black font-mono text-slate-900 mt-0.5 block">6</span>
+              <span className="text-xl font-black font-mono text-slate-900 mt-0.5 block">{filteredSignals.length}</span>
             </div>
           </div>
         </div>
@@ -221,6 +270,10 @@ export default function SignalsPage({ onNavigate, onOpenTrade }) {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {filteredSignals.map((sig) => {
             const isBuy = sig.action === 'BUY';
+            const live = livePrices[sig.symbol];
+            const currentLivePrice = live?.price || sig.entryPrice;
+            const isBooked = bookmarks.includes(sig.symbol);
+
             return (
               <div
                 key={sig.id}
@@ -232,6 +285,16 @@ export default function SignalsPage({ onNavigate, onOpenTrade }) {
                   <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">
                     <div>
                       <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => toggleBookmark(sig.symbol)}
+                          className={`p-0.5 text-base transition cursor-pointer ${
+                            isBooked ? 'text-amber-500' : 'text-slate-300 hover:text-slate-500'
+                          }`}
+                          title={isBooked ? 'Bookmarked' : 'Add to Bookmarks Watchlist'}
+                        >
+                          ★
+                        </button>
                         <span className="font-extrabold text-base text-slate-900 tracking-tight">
                           {sig.symbol}
                         </span>
@@ -260,21 +323,21 @@ export default function SignalsPage({ onNavigate, onOpenTrade }) {
                   {/* Quantitative Target Metrics */}
                   <div className="grid grid-cols-3 gap-2 my-4 bg-slate-50 p-3 rounded-xl border border-slate-200/80 text-center">
                     <div>
-                      <span className="text-[10px] text-slate-400 font-bold uppercase block">Entry</span>
+                      <span className="text-[10px] text-slate-400 font-bold uppercase block">Live / Entry</span>
                       <span className="text-xs font-mono font-bold text-slate-800 block mt-0.5">
-                        ${sig.entryPrice.toLocaleString()}
+                        ${typeof currentLivePrice === 'number' ? currentLivePrice.toFixed(2) : currentLivePrice}
                       </span>
                     </div>
                     <div>
                       <span className="text-[10px] text-slate-400 font-bold uppercase block">Target</span>
                       <span className="text-xs font-mono font-bold text-emerald-600 block mt-0.5">
-                        ${sig.targetPrice.toLocaleString()}
+                        ${typeof sig.targetPrice === 'number' ? sig.targetPrice.toFixed(2) : sig.targetPrice}
                       </span>
                     </div>
                     <div>
                       <span className="text-[10px] text-slate-400 font-bold uppercase block">Stop Loss</span>
                       <span className="text-xs font-mono font-bold text-rose-600 block mt-0.5">
-                        ${sig.stopLoss.toLocaleString()}
+                        ${typeof sig.stopLoss === 'number' ? sig.stopLoss.toFixed(2) : sig.stopLoss}
                       </span>
                     </div>
                   </div>
@@ -308,9 +371,17 @@ export default function SignalsPage({ onNavigate, onOpenTrade }) {
                   </button>
 
                   <button
-                    onClick={() => onNavigate('terminal')}
+                    onClick={() => onNavigate('buffett', sig.symbol)}
+                    className="p-2 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-xl transition cursor-pointer"
+                    title={`Audit ${sig.symbol} in Warren Buffett Quantitative Engine`}
+                  >
+                    🏛️
+                  </button>
+
+                  <button
+                    onClick={() => onNavigate('terminal', sig.symbol)}
                     className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition cursor-pointer"
-                    title="Open in Chart Terminal"
+                    title={`Open ${sig.symbol} in Chart Terminal`}
                   >
                     Chart
                   </button>

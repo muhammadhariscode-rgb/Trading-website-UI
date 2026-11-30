@@ -72,7 +72,7 @@ export default function RegisterPage({ onNavigate }) {
                   <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
                 </svg>
               </div>
-              <span className="font-extrabold tracking-tight text-lg text-white">NEXUS TRADING</span>
+              <span className="font-extrabold tracking-tight text-lg text-white">SHARKS TRUEFIND</span>
             </div>
 
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-xs font-bold mb-3">

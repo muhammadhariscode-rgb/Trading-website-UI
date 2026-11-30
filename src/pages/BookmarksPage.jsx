@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useSignals } from '../context/SignalsContext';
 import { useAuth } from '../context/AuthContext';
+import { fetchLiveQuote, DEFAULT_MARKET_ASSETS } from '../services/marketApi';
 
 export default function BookmarksPage({ onNavigate, onOpenTrade }) {
   const {
@@ -14,24 +15,67 @@ export default function BookmarksPage({ onNavigate, onOpenTrade }) {
   } = useSignals();
   const { currentUser, openAuthModal, addToast } = useAuth();
 
-  const assetDetails = {
-    TSLA: { name: 'Tesla, Inc.', price: 138.45, change: '+2.40%', isUp: true, category: 'Clean Energy & Auto' },
-    NVDA: { name: 'NVIDIA Corp.', price: 142.80, change: '+5.12%', isUp: true, category: 'Semiconductors' },
-    AAPL: { name: 'Apple Inc.', price: 234.10, change: '+1.15%', isUp: true, category: 'Mega-Cap Tech' },
-    'BTC/USD': { name: 'Bitcoin', price: 96420.00, change: '+3.85%', isUp: true, category: 'Crypto Asset' },
-    'ETH/USD': { name: 'Ethereum', price: 3540.20, change: '+2.90%', isUp: true, category: 'Crypto Asset' },
-    MSFT: { name: 'Microsoft Corp.', price: 428.90, change: '-0.35%', isUp: false, category: 'Mega-Cap Tech' }
-  };
+  const [liveQuotes, setLiveQuotes] = useState({});
+  const [isRefreshingQuotes, setIsRefreshingQuotes] = useState(false);
+  const [quickAddSymbol, setQuickAddSymbol] = useState('');
+
+  // Fetch live quotes for all bookmarked stocks from Finnhub API
+  const refreshBookmarkedQuotes = useCallback(async () => {
+    if (bookmarks.length === 0) return;
+    setIsRefreshingQuotes(true);
+    const updated = {};
+    for (const sym of bookmarks) {
+      try {
+        const q = await fetchLiveQuote(sym);
+        updated[sym] = q;
+      } catch {
+        // fallback
+      }
+    }
+    setLiveQuotes((prev) => ({ ...prev, ...updated }));
+    setIsRefreshingQuotes(false);
+  }, [bookmarks]);
+
+  useEffect(() => {
+    let isMounted = true;
+    async function loadInitial() {
+      if (bookmarks.length === 0) return;
+      setIsRefreshingQuotes(true);
+      const updated = {};
+      for (const sym of bookmarks) {
+        try {
+          const q = await fetchLiveQuote(sym);
+          if (isMounted) updated[sym] = q;
+        } catch {
+          // fallback
+        }
+      }
+      if (isMounted) {
+        setLiveQuotes((prev) => ({ ...prev, ...updated }));
+        setIsRefreshingQuotes(false);
+      }
+    }
+    loadInitial();
+
+    const interval = setInterval(() => {
+      refreshBookmarkedQuotes();
+    }, 30000);
+    return () => {
+      isMounted = false;
+      clearInterval(interval);
+    };
+  }, [bookmarks, refreshBookmarkedQuotes]);
 
   const handleExecuteTrade = (symbol, action) => {
     if (!currentUser) {
       openAuthModal('login', `Please sign in to execute ${action} order for ${symbol}.`);
       return;
     }
+    const currentPrice = liveQuotes[symbol]?.price || 150;
     if (onOpenTrade) {
-      onOpenTrade();
+      onOpenTrade(symbol, currentPrice);
     } else {
-      addToast(`Trading order routed: ${action} ${symbol}`, 'success');
+      addToast(`Trading order routed: ${action} ${symbol} @ $${currentPrice.toFixed(2)}`, 'success');
     }
   };
 
@@ -41,26 +85,42 @@ export default function BookmarksPage({ onNavigate, onOpenTrade }) {
   };
 
   const handleQuickIssueSignal = (symbol, direction) => {
-    const asset = assetDetails[symbol] || { price: 140 };
+    const live = liveQuotes[symbol];
+    const currentPrice = live?.price || 140;
+
     if (direction === 'BUY') {
       dispatchAdminSignal(symbol, {
         action: 'BUY',
-        targetPrice: (asset.price * 1.045).toFixed(2),
-        stopLoss: (asset.price * 0.97).toFixed(2),
+        targetPrice: (currentPrice * 1.045).toFixed(2),
+        stopLoss: (currentPrice * 0.97).toFixed(2),
         type: 'Fibonacci 61.8% Golden Buy Flash',
         confidence: 94,
-        reason: `Platform admin broadcasted BUY signal: Golden ratio support level holding with high volume.`
+        reason: `Sharks TrueFind platform broadcasted BUY signal: Golden ratio support level holding with high Finnhub API volume.`
       });
     } else {
       dispatchAdminSignal(symbol, {
         action: 'SELL',
-        targetPrice: (asset.price * 0.94).toFixed(2),
-        stopLoss: (asset.price * 1.03).toFixed(2),
+        targetPrice: (currentPrice * 0.94).toFixed(2),
+        stopLoss: (currentPrice * 1.03).toFixed(2),
         type: 'RSI Resistance Rejection Sell Flash',
         confidence: 89,
-        reason: `Platform admin broadcasted SELL signal: Resistance level rejection detected. Take profit or short.`
+        reason: `Sharks TrueFind platform broadcasted SELL signal: Resistance level rejection detected. Take profit or short.`
       });
     }
+  };
+
+  const handleAddCustomBookmark = (e) => {
+    e.preventDefault();
+    const sym = quickAddSymbol.trim().toUpperCase();
+    if (!sym) return;
+    if (bookmarks.includes(sym)) {
+      addToast(`${sym} is already bookmarked!`, 'info');
+      setQuickAddSymbol('');
+      return;
+    }
+    toggleBookmark(sym);
+    setQuickAddSymbol('');
+    addToast(`Added ${sym} to your live signal watchlist!`, 'success');
   };
 
   return (
@@ -71,9 +131,9 @@ export default function BookmarksPage({ onNavigate, onOpenTrade }) {
         <div className="bg-white rounded-2xl border border-slate-200/90 p-6 shadow-xs flex flex-wrap items-center justify-between gap-6">
           <div>
             <div className="flex items-center gap-2 mb-1">
-              <span className="w-2.5 h-2.5 rounded-full bg-blue-600 animate-pulse"></span>
-              <span className="text-xs font-mono font-bold uppercase tracking-wider text-blue-700">
-                LIVE SIGNAL RADAR · BOOKMARKED SHARES
+              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+              <span className="text-xs font-mono font-bold uppercase tracking-wider text-emerald-700">
+                LIVE SIGNAL RADAR · FINNHUB API INTEGRATED
               </span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
@@ -86,6 +146,16 @@ export default function BookmarksPage({ onNavigate, onOpenTrade }) {
 
           <div className="flex flex-wrap items-center gap-3">
             <button
+              onClick={refreshBookmarkedQuotes}
+              disabled={isRefreshingQuotes}
+              className="px-3.5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl border border-slate-300 transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              title="Refresh quotes from Finnhub API"
+            >
+              <span className={`inline-block ${isRefreshingQuotes ? 'animate-spin' : ''}`}>🔄</span>
+              <span>{isRefreshingQuotes ? 'Syncing...' : 'Refresh Quotes'}</span>
+            </button>
+
+            <button
               onClick={() => setIsAdminModalOpen(true)}
               className="px-4 py-2.5 bg-gradient-to-r from-slate-900 to-slate-800 hover:from-black hover:to-slate-900 active:scale-95 text-white font-bold text-xs rounded-xl shadow-md transition flex items-center gap-2 cursor-pointer"
             >
@@ -97,11 +167,55 @@ export default function BookmarksPage({ onNavigate, onOpenTrade }) {
 
             <button
               onClick={() => onNavigate('markets')}
-              className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition cursor-pointer"
+              className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-sm transition cursor-pointer"
             >
-              + Bookmark More Shares
+              + Screener / All Shares
             </button>
           </div>
+        </div>
+
+        {/* Quick Add Custom Ticker Bar */}
+        <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-bold text-slate-700">Quick Bookmark Any Share:</span>
+            <div className="flex gap-1.5">
+              {['TSLA', 'AAPL', 'NVDA', 'MSFT', 'AMZN', 'KO', 'PLTR'].map((preset) => (
+                <button
+                  key={preset}
+                  onClick={() => {
+                    if (!bookmarks.includes(preset)) {
+                      toggleBookmark(preset);
+                      addToast(`Bookmarked ${preset}!`, 'success');
+                    }
+                  }}
+                  className={`px-2.5 py-1 text-xs font-mono font-bold rounded-lg border transition cursor-pointer ${
+                    bookmarks.includes(preset)
+                      ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
+                      : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  {bookmarks.includes(preset) ? `✓ ${preset}` : `+ ${preset}`}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <form onSubmit={handleAddCustomBookmark} className="flex items-center gap-2">
+            <input
+              type="text"
+              value={quickAddSymbol}
+              onChange={(e) => setQuickAddSymbol(e.target.value.toUpperCase())}
+              placeholder="Enter symbol (e.g. BABA)"
+              className="w-44 px-3 py-1.5 text-xs bg-slate-50 focus:bg-white border border-slate-300 rounded-lg font-mono uppercase focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-900 transition"
+            />
+            <button
+              type="submit"
+              disabled={!quickAddSymbol.trim()}
+              className="px-3.5 py-1.5 bg-slate-900 hover:bg-black text-white text-xs font-bold rounded-lg shadow-sm transition disabled:opacity-50 cursor-pointer"
+            >
+              ★ Bookmark
+            </button>
+          </form>
         </div>
 
         {/* Empty State */}
@@ -112,7 +226,7 @@ export default function BookmarksPage({ onNavigate, onOpenTrade }) {
             </div>
             <h3 className="text-lg font-bold text-slate-900">Aapki Watchlist Khali Hai</h3>
             <p className="text-xs text-slate-500 leading-relaxed">
-              Tesla ya kisi bhi share ko bookmark karein. Platform live monitor karega aur signal aane par Green ya Red signal alert dega.
+              Tesla, Apple, Nvidia ya kisi bhi share ko bookmark karein. Sharks TrueFind platform live monitor karega aur signal aane par Green ya Red signal alert dega.
             </p>
             <button
               onClick={() => toggleBookmark('TSLA')}
@@ -126,13 +240,14 @@ export default function BookmarksPage({ onNavigate, onOpenTrade }) {
         {/* Bookmarked Shares Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {bookmarks.map((symbol) => {
-            const asset = assetDetails[symbol] || {
-              name: symbol,
-              price: 150.00,
-              change: '+0.00%',
-              isUp: true,
-              category: 'Equities'
-            };
+            const live = liveQuotes[symbol];
+            const defaultAsset = DEFAULT_MARKET_ASSETS.find((a) => a.symbol === symbol);
+
+            const displayPrice = live?.price ?? defaultAsset?.defaultPrice ?? 150.0;
+            const displayChange = live?.changePercent ?? live?.change ?? '+1.20%';
+            const isUp = live?.isUp ?? true;
+            const displayName = defaultAsset?.name ?? `${symbol} Equity`;
+            const displayCategory = defaultAsset?.category ? defaultAsset.category.toUpperCase() : 'COMMON STOCK';
 
             const sig = signals[symbol]; // null if no signal has been given yet!
             const hasSignal = !!sig && !!sig.action;
@@ -169,11 +284,16 @@ export default function BookmarksPage({ onNavigate, onOpenTrade }) {
                         <span className="text-xl font-black text-slate-950 tracking-tight">
                           {symbol}
                         </span>
-                        <span className="text-xs text-slate-500 font-medium">{asset.name}</span>
+                        <span className="text-xs text-slate-500 font-medium">{displayName}</span>
                       </div>
-                      <span className="text-[11px] text-slate-400 block mt-0.5">
-                        {asset.category}
-                      </span>
+                      <div className="flex items-center gap-2 mt-0.5">
+                        <span className="text-[11px] text-slate-400 font-mono">
+                          {displayCategory}
+                        </span>
+                        <span className="text-[10px] text-emerald-600 bg-emerald-50 px-1.5 rounded font-mono font-bold">
+                          ● Finnhub Live
+                        </span>
+                      </div>
                     </div>
 
                     <button
@@ -187,21 +307,23 @@ export default function BookmarksPage({ onNavigate, onOpenTrade }) {
                     </button>
                   </div>
 
-                  {/* Realtime Price */}
+                  {/* Realtime Live Price from API */}
                   <div className="flex items-baseline justify-between my-3.5">
                     <div>
-                      <span className="text-xs text-slate-400 block font-medium">LIVE PRICE</span>
+                      <span className="text-xs text-slate-400 block font-medium">FINNHUB LIVE PRICE</span>
                       <span className="text-2xl font-black font-mono text-slate-900 tracking-tight">
-                        ${asset.price.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                        ${typeof displayPrice === 'number'
+                          ? displayPrice.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+                          : displayPrice}
                       </span>
                     </div>
 
                     <span
                       className={`text-xs font-mono font-bold px-2 py-0.5 rounded ${
-                        asset.isUp ? 'text-emerald-700 bg-emerald-50 border border-emerald-200' : 'text-rose-700 bg-rose-50 border border-rose-200'
+                        isUp ? 'text-emerald-700 bg-emerald-50 border border-emerald-200' : 'text-rose-700 bg-rose-50 border border-rose-200'
                       }`}
                     >
-                      {asset.change}
+                      {displayChange}
                     </span>
                   </div>
 
@@ -223,7 +345,7 @@ export default function BookmarksPage({ onNavigate, onOpenTrade }) {
                       </div>
 
                       <p className="text-xs text-slate-600 leading-relaxed">
-                        Platform is actively monitoring <strong className="text-slate-900">{symbol}</strong>. Jab tak admin ya algorithmic engine signal issue nahi karega, yeh neutral rahega.
+                        Sharks TrueFind platform is actively monitoring <strong className="text-slate-900">{symbol}</strong>. Jab tak admin ya platform signal issue nahi karega, yeh neutral rahega.
                       </p>
 
                       {/* Admin Instant Dispatcher Buttons */}
@@ -381,20 +503,17 @@ export default function BookmarksPage({ onNavigate, onOpenTrade }) {
                   )}
 
                   <button
-                    onClick={() => handleOpenAdminForAsset(symbol)}
-                    className="p-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl transition cursor-pointer"
-                    title="Edit Signal Parameters in Admin Modal"
+                    onClick={() => onNavigate('buffett', symbol)}
+                    className="p-2.5 bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold rounded-xl border border-amber-200 transition cursor-pointer"
+                    title={`Audit ${symbol} under Warren Buffett 7-Pillar Strategy`}
                   >
-                    <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                      <circle cx="12" cy="12" r="3"></circle>
-                      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-                    </svg>
+                    🏛️
                   </button>
 
                   <button
-                    onClick={() => onNavigate('terminal')}
+                    onClick={() => onNavigate('terminal', symbol)}
                     className="px-3 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition cursor-pointer"
-                    title="Open in Chart Terminal"
+                    title={`Open ${symbol} in Chart Terminal`}
                   >
                     Chart
                   </button>

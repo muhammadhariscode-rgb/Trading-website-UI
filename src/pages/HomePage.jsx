@@ -1,30 +1,64 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { fetchLiveQuote } from '../services/marketApi';
 
 export default function HomePage({ onNavigate }) {
   const { currentUser, demoLogin } = useAuth();
 
-  const handleLaunchTerminal = () => {
-    onNavigate('terminal');
+  const handleLaunchTerminal = (sym = 'TSLA') => {
+    onNavigate('terminal', sym);
   };
 
   const handleInstantDemo = () => {
-    demoLogin('demo@nexus.com');
-    onNavigate('terminal');
+    demoLogin('demo@sharkstruefind.com');
+    onNavigate('terminal', 'TSLA');
   };
 
-  const marketTickers = [
+  const [liveTickers, setLiveTickers] = useState([
     { symbol: 'TSLA', name: 'Tesla Inc', price: '$138.45', change: '+2.40%', isUp: true },
     { symbol: 'NVDA', name: 'Nvidia Corp', price: '$142.80', change: '+5.12%', isUp: true },
-    { symbol: 'BTC/USD', name: 'Bitcoin', price: '$96,420.00', change: '+3.85%', isUp: true },
-    { symbol: 'ETH/USD', name: 'Ethereum', price: '$3,540.20', change: '+2.90%', isUp: true },
     { symbol: 'AAPL', name: 'Apple Inc', price: '$234.10', change: '+1.15%', isUp: true },
-    { symbol: 'SPY', name: 'S&P 500 ETF', price: '$598.40', change: '+0.82%', isUp: true },
-    { symbol: 'QQQ', name: 'Invesco QQQ', price: '$512.60', change: '+1.45%', isUp: true },
     { symbol: 'MSFT', name: 'Microsoft Corp', price: '$428.90', change: '-0.35%', isUp: false },
-  ];
+    { symbol: 'AMZN', name: 'Amazon.com', price: '$212.50', change: '+1.80%', isUp: true },
+    { symbol: 'GOOGL', name: 'Alphabet Inc', price: '$184.20', change: '+2.10%', isUp: true },
+    { symbol: 'KO', name: 'Coca-Cola', price: '$62.50', change: '+0.75%', isUp: true },
+    { symbol: 'PLTR', name: 'Palantir', price: '$68.40', change: '+4.20%', isUp: true }
+  ]);
+
+  useEffect(() => {
+    const symbols = ['TSLA', 'NVDA', 'AAPL', 'MSFT', 'AMZN', 'GOOGL', 'KO', 'PLTR'];
+    symbols.forEach(async (sym) => {
+      try {
+        const q = await fetchLiveQuote(sym);
+        if (q && q.price) {
+          setLiveTickers((prev) =>
+            prev.map((item) =>
+              item.symbol === sym
+                ? {
+                    ...item,
+                    price: `$${q.price.toFixed(2)}`,
+                    change: q.changePercent,
+                    isUp: q.isUp
+                  }
+                : item
+            )
+          );
+        }
+      } catch {
+        // keep fallback
+      }
+    });
+  }, []);
 
   const features = [
+    {
+      title: 'Warren Buffett Value Engine',
+      description: 'Automated 7-Pillar quantitative model calculating Return on Equity (ROE ≥ 15%), Economic Moats, Solvency, and Intrinsic Value Margin of Safety via Finnhub API.',
+      icon: (
+        <span className="text-2xl" role="img" aria-label="Buffett">🏛️</span>
+      ),
+      badge: 'BUFFETT 7-PILLAR'
+    },
     {
       title: 'Fibonacci Golden Matrix',
       description: 'Automated 23.6%, 38.2%, 50.0%, 61.8% dynamic retracement levels with visual flash buy/sell signals.',
@@ -86,7 +120,7 @@ export default function HomePage({ onNavigate }) {
           {/* Top Badge */}
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-50 border border-blue-200 text-blue-700 text-xs font-bold mb-6 shadow-2xs animate-in fade-in slide-in-from-top-2">
             <span className="w-2 h-2 rounded-full bg-blue-600 animate-pulse"></span>
-            <span>NEXUS QUANT TERMINAL 3.0 · MULTI-TIMEFRAME CONFLUENCE</span>
+            <span>SHARKS TRUEFIND QUANT TERMINAL · MULTI-TIMEFRAME CONFLUENCE</span>
           </div>
 
           {/* Main Headline */}
@@ -169,7 +203,7 @@ export default function HomePage({ onNavigate }) {
                 <span className="w-3 h-3 rounded-full bg-rose-400"></span>
                 <span className="w-3 h-3 rounded-full bg-amber-400"></span>
                 <span className="w-3 h-3 rounded-full bg-emerald-400"></span>
-                <span className="text-xs font-mono font-bold text-slate-600 ml-2">NEXUS TERMINAL · TSLA (NASDAQ)</span>
+                <span className="text-xs font-mono font-bold text-slate-600 ml-2">SHARKS TRUEFIND · TSLA (NASDAQ)</span>
               </div>
               <div className="flex items-center gap-2">
                 <span className="text-[11px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
@@ -239,10 +273,10 @@ export default function HomePage({ onNavigate }) {
             LIVE MARKETS
           </span>
           <div className="flex items-center gap-6 shrink-0">
-            {marketTickers.map((ticker) => (
+            {liveTickers.map((ticker) => (
               <div
                 key={ticker.symbol}
-                onClick={handleLaunchTerminal}
+                onClick={() => handleLaunchTerminal(ticker.symbol)}
                 className="flex items-center gap-2.5 cursor-pointer hover:bg-slate-50 px-2.5 py-1 rounded-lg transition"
               >
                 <span className="text-xs font-bold text-slate-900">{ticker.symbol}</span>
@@ -260,6 +294,116 @@ export default function HomePage({ onNavigate }) {
         </div>
       </section>
 
+      {/* 2.5 DEDICATED WARREN BUFFETT STRATEGY SPOTLIGHT CARD */}
+      <section className="max-w-[1440px] mx-auto px-4 sm:px-6 pt-12">
+        <div className="bg-gradient-to-r from-slate-950 via-slate-900 to-amber-950 text-white rounded-3xl p-6 sm:p-10 border border-amber-500/30 shadow-2xl relative overflow-hidden">
+          
+          {/* Ambient Glow */}
+          <div className="absolute top-0 right-0 -mr-20 -mt-20 w-96 h-96 bg-amber-500/10 rounded-full blur-3xl pointer-events-none"></div>
+
+          <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+            
+            {/* Left Column: Info & Action */}
+            <div className="lg:col-span-7 space-y-4">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-300 text-xs font-mono font-bold">
+                <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+                <span>WARREN BUFFETT VALUE STRATEGY · FINNHUB LIVE API</span>
+              </div>
+
+              <h2 className="text-2xl sm:text-4xl font-black text-white tracking-tight">
+                Warren Buffett 7-Pillar Quantitative Audit Card
+              </h2>
+
+              <p className="text-xs sm:text-sm text-slate-300 leading-relaxed max-w-xl">
+                Berkshire Hathaway ki value investing philosophy ko quantitative model me convert kiya gaya hai. Return on Equity (ROE ≥ 15%), Net Margins, Debt Solvency, aur Intrinsic Value Margin of Safety har share ke liye direct Finnhub API se live calculate hota hai.
+              </p>
+
+              {/* 4 Pillars Matrix Preview */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
+                <div className="bg-slate-900/80 border border-slate-800 p-3 rounded-xl text-center">
+                  <span className="text-[10px] text-slate-400 font-bold block uppercase">Pillar 1: ROE</span>
+                  <span className="text-sm font-black font-mono text-emerald-400">≥ 15.0%</span>
+                  <span className="text-[9px] text-slate-500 block">Pricing Power</span>
+                </div>
+                <div className="bg-slate-900/80 border border-slate-800 p-3 rounded-xl text-center">
+                  <span className="text-[10px] text-slate-400 font-bold block uppercase">Pillar 2: Solvency</span>
+                  <span className="text-sm font-black font-mono text-emerald-400">≥ 1.50x</span>
+                  <span className="text-[9px] text-slate-500 block">Current Ratio</span>
+                </div>
+                <div className="bg-slate-900/80 border border-slate-800 p-3 rounded-xl text-center">
+                  <span className="text-[10px] text-slate-400 font-bold block uppercase">Pillar 3: Margin</span>
+                  <span className="text-sm font-black font-mono text-emerald-400">≥ 15.0%</span>
+                  <span className="text-[9px] text-slate-500 block">Net Profit</span>
+                </div>
+                <div className="bg-slate-900/80 border border-slate-800 p-3 rounded-xl text-center">
+                  <span className="text-[10px] text-slate-400 font-bold block uppercase">Pillar 4: Moat</span>
+                  <span className="text-sm font-black font-mono text-amber-400">Discounted</span>
+                  <span className="text-[9px] text-slate-500 block">Safety Margin</span>
+                </div>
+              </div>
+
+              {/* Action Buttons */}
+              <div className="pt-2 flex flex-wrap items-center gap-3">
+                <button
+                  onClick={() => onNavigate('buffett')}
+                  className="px-6 py-3 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 active:scale-95 text-slate-950 font-black text-xs rounded-xl shadow-lg transition flex items-center gap-2 cursor-pointer"
+                >
+                  <span>🏛️ Launch Warren Buffett Audit Hub</span>
+                  <span>→</span>
+                </button>
+                <button
+                  onClick={() => onNavigate('markets')}
+                  className="px-5 py-3 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs rounded-xl transition border border-slate-700 cursor-pointer"
+                >
+                  View All Live Shares Screener
+                </button>
+              </div>
+            </div>
+
+            {/* Right Column: Live Audit Snapshot Card */}
+            <div className="lg:col-span-5 bg-slate-900/90 border border-amber-500/30 rounded-2xl p-5 space-y-4">
+              <div className="flex items-center justify-between pb-3 border-b border-slate-800">
+                <div className="flex items-center gap-2">
+                  <span className="text-lg">🏛️</span>
+                  <div>
+                    <span className="text-xs font-bold text-white block">Berkshire Live Audit Preview</span>
+                    <span className="text-[10px] text-slate-400 font-mono">AAPL · Apple Inc.</span>
+                  </div>
+                </div>
+                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+                  Passed 6/7 Pillars
+                </span>
+              </div>
+
+              <div className="space-y-2 text-xs">
+                <div className="flex justify-between items-center py-1 border-b border-slate-800/60">
+                  <span className="text-slate-400">Return on Equity (ROE):</span>
+                  <span className="font-mono font-bold text-emerald-400">147.2% (Pass ✓)</span>
+                </div>
+                <div className="flex justify-between items-center py-1 border-b border-slate-800/60">
+                  <span className="text-slate-400">Net Profit Margin:</span>
+                  <span className="font-mono font-bold text-emerald-400">23.9% (Pass ✓)</span>
+                </div>
+                <div className="flex justify-between items-center py-1 border-b border-slate-800/60">
+                  <span className="text-slate-400">Economic Moat Assessment:</span>
+                  <span className="font-mono font-bold text-emerald-400">Wide Ecosystem Moat ✓</span>
+                </div>
+                <div className="flex justify-between items-center py-1">
+                  <span className="text-slate-400">Algorithmic Recommendation:</span>
+                  <span className="font-mono font-black text-amber-300">ACCUMULATE ON DIP</span>
+                </div>
+              </div>
+
+              <div className="p-3 bg-amber-500/10 border border-amber-500/20 rounded-xl text-[11px] text-amber-200/90 italic">
+                "Rule No. 1: Never lose money. Rule No. 2: Never forget rule No. 1." — Warren Buffett
+              </div>
+            </div>
+
+          </div>
+
+        </div>
+      </section>
+
       {/* 3. ALGORITHMIC CAPABILITIES SHOWCASE */}
       <section className="py-20 lg:py-28 max-w-[1440px] mx-auto px-4 sm:px-6">
         <div className="text-center max-w-3xl mx-auto mb-16">
@@ -270,11 +414,11 @@ export default function HomePage({ onNavigate }) {
             Engineered for High-Confluence Trading
           </h2>
           <p className="text-sm sm:text-base text-slate-600 mt-4 leading-relaxed">
-            Eliminate emotional bias and second-guessing. Nexus synchronizes multiple quantitative indicators into clean visual trading signals.
+            Eliminate emotional bias and second-guessing. Sharks TrueFind synchronizes multiple quantitative indicators into clean visual trading signals.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6">
           {features.map((item, idx) => (
             <div
               key={idx}
@@ -389,7 +533,7 @@ export default function HomePage({ onNavigate }) {
                 </ul>
               </div>
               <button
-                onClick={() => { demoLogin('sarah@nexus.com'); onNavigate('terminal'); }}
+                onClick={() => { demoLogin('sarah@sharkstruefind.com'); onNavigate('terminal'); }}
                 className="w-full py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl transition cursor-pointer"
               >
                 Login as Sarah VIP ($485k)
@@ -438,7 +582,7 @@ export default function HomePage({ onNavigate }) {
                 <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
               </svg>
             </div>
-            <span className="font-bold text-slate-900 text-sm">NEXUS QUANTITATIVE TERMINAL</span>
+            <span className="font-bold text-slate-900 text-sm">SHARKS TRUEFIND TERMINAL</span>
           </div>
 
           <div className="flex flex-wrap items-center gap-6 text-slate-500">
@@ -449,7 +593,7 @@ export default function HomePage({ onNavigate }) {
           </div>
 
           <p className="text-slate-400">
-            © 2026 Nexus Trading Platform · 256-Bit SSL Secured Institutional Gateway
+            © 2026 Sharks TrueFind Platform · 256-Bit SSL Secured Institutional Gateway
           </p>
         </div>
       </footer>
