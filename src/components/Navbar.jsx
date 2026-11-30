@@ -11,6 +11,7 @@ export default function Navbar({ activePage, setActivePage, onOpenTrade }) {
   const navLinks = [
     { id: 'home', label: 'Home' },
     { id: 'terminal', label: 'Live Terminal', badge: 'LIVE' },
+    { id: 'buffett', label: 'Buffett Strategy', badge: 'BUFFETT' },
     { id: 'signals', label: 'Quant Signals' },
     { id: 'bookmarks', label: 'Bookmarks', count: bookmarks.length },
     { id: 'markets', label: 'Markets' },

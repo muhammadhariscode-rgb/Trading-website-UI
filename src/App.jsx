@@ -8,6 +8,7 @@ import SignalsPage from './pages/SignalsPage';
 import MarketsPage from './pages/MarketsPage';
 import PricingPage from './pages/PricingPage';
 import BookmarksPage from './pages/BookmarksPage';
+import BuffettPage from './pages/BuffettPage';
 import SignalAdminModal from './components/SignalAdminModal';
 import { useSignals } from './context/SignalsContext';
 import AuthModal from './components/AuthModal';
@@ -180,7 +181,7 @@ export default function App() {
   const { isBookmarked, toggleBookmark, signals, setIsAdminModalOpen } = useSignals();
   const [activePage, setActivePage] = useState(() => {
     const hash = window.location.hash.replace('#', '');
-    if (['home', 'terminal', 'login', 'register', 'signals', 'bookmarks', 'markets', 'pricing'].includes(hash)) {
+    if (['home', 'terminal', 'buffett', 'login', 'register', 'signals', 'bookmarks', 'markets', 'pricing'].includes(hash)) {
       return hash;
     }
     return 'home';
@@ -191,7 +192,7 @@ export default function App() {
   useEffect(() => {
     const handleHashChange = () => {
       const hash = window.location.hash.replace('#', '');
-      if (hash && ['home', 'terminal', 'login', 'register', 'signals', 'bookmarks', 'markets', 'pricing'].includes(hash)) {
+      if (hash && ['home', 'terminal', 'buffett', 'login', 'register', 'signals', 'bookmarks', 'markets', 'pricing'].includes(hash)) {
         setActivePage(hash);
       }
     };
@@ -509,6 +510,10 @@ export default function App() {
         <RegisterPage onNavigate={handlePageChange} />
       )}
 
+      {activePage === 'buffett' && (
+        <BuffettPage onNavigate={handlePageChange} />
+      )}
+
       {activePage === 'signals' && (
         <SignalsPage onNavigate={handlePageChange} onOpenTrade={() => setIsTradeModalOpen(true)} />
       )}
@@ -558,6 +563,15 @@ export default function App() {
                 >
                   <span className={isBookmarked('TSLA') ? 'text-amber-500 text-sm' : 'text-slate-400 text-sm'}>★</span>
                   <span>{isBookmarked('TSLA') ? 'Bookmarked' : 'Bookmark TSLA'}</span>
+                </button>
+
+                {/* Warren Buffett Quantitative Audit Shortcut */}
+                <button
+                  onClick={() => handlePageChange('buffett')}
+                  className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold border border-amber-300/80 bg-amber-50 hover:bg-amber-100 text-amber-900 transition cursor-pointer shadow-2xs"
+                  title="Run Warren Buffett 7-Pillar Quantitative Value Audit with live Finnhub API"
+                >
+                  <span>🏛️ Buffett Audit</span>
                 </button>
 
                 {/* Active Platform Signal Indicator for TSLA */}
