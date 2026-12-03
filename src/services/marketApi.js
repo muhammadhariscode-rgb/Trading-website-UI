@@ -11,28 +11,59 @@ export const FINNHUB_SECRET_KEY =
 
 const BASE_URL = 'https://finnhub.io/api/v1';
 
-// Initial default asset definitions with categories and quantitative strategy tags
+// Expanded global market directory (US, UK, Europe, India, Pakistan, Asia, ETFs & Crypto)
 export const DEFAULT_MARKET_ASSETS = [
-  { symbol: 'TSLA', name: 'Tesla, Inc.', category: 'ev', algo: 'Fibonacci Breakout', consensus: 'Strong Buy', defaultPrice: 138.45 },
-  { symbol: 'NVDA', name: 'NVIDIA Corp.', category: 'semi', algo: 'EMA Golden Ribbon', consensus: 'Strong Buy', defaultPrice: 142.80 },
-  { symbol: 'AAPL', name: 'Apple Inc.', category: 'tech', algo: 'Fibonacci Resistance', consensus: 'Neutral', defaultPrice: 234.10 },
-  { symbol: 'MSFT', name: 'Microsoft Corp.', category: 'tech', algo: 'Bollinger Volatility', consensus: 'Buy', defaultPrice: 428.90 },
-  { symbol: 'AMZN', name: 'Amazon.com, Inc.', category: 'tech', algo: 'Breakout Pullback', consensus: 'Strong Buy', defaultPrice: 212.50 },
-  { symbol: 'GOOGL', name: 'Alphabet Inc.', category: 'tech', algo: 'EMA 50 Support', consensus: 'Buy', defaultPrice: 184.20 },
-  { symbol: 'META', name: 'Meta Platforms, Inc.', category: 'tech', algo: 'SuperTrend Bullish', consensus: 'Strong Buy', defaultPrice: 615.30 },
+  // US Mega-Cap & Tech
+  { symbol: 'TSLA', name: 'Tesla, Inc.', category: 'ev', algo: 'Breakout Channel', consensus: 'Strong Buy', defaultPrice: 138.45 },
+  { symbol: 'NVDA', name: 'NVIDIA Corp.', category: 'semi', algo: 'Trend Crossover', consensus: 'Strong Buy', defaultPrice: 142.80 },
+  { symbol: 'AAPL', name: 'Apple Inc.', category: 'tech', algo: 'Core Quality', consensus: 'Buy', defaultPrice: 234.10 },
+  { symbol: 'MSFT', name: 'Microsoft Corp.', category: 'tech', algo: 'Volatility Squeeze', consensus: 'Buy', defaultPrice: 428.90 },
+  { symbol: 'AMZN', name: 'Amazon.com, Inc.', category: 'tech', algo: 'Volume Surge', consensus: 'Strong Buy', defaultPrice: 212.50 },
+  { symbol: 'GOOGL', name: 'Alphabet Inc.', category: 'tech', algo: 'Support Floor', consensus: 'Buy', defaultPrice: 184.20 },
+  { symbol: 'META', name: 'Meta Platforms, Inc.', category: 'tech', algo: 'Momentum Cross', consensus: 'Strong Buy', defaultPrice: 615.30 },
   { symbol: 'AMD', name: 'Advanced Micro Devices', category: 'semi', algo: 'Trend Continuation', consensus: 'Buy', defaultPrice: 154.60 },
   { symbol: 'PLTR', name: 'Palantir Technologies', category: 'tech', algo: 'High-Volume Breakout', consensus: 'Strong Buy', defaultPrice: 68.40 },
-  { symbol: 'COIN', name: 'Coinbase Global, Inc.', category: 'crypto', algo: 'Momentum Scalp', consensus: 'Strong Buy', defaultPrice: 312.80 },
-  { symbol: 'NFLX', name: 'Netflix, Inc.', category: 'tech', algo: 'Earnings Runup Wave', consensus: 'Buy', defaultPrice: 875.20 },
-  { symbol: 'KO', name: 'The Coca-Cola Co.', category: 'value', algo: "Buffett Moat Accumulate", consensus: 'Strong Buy', defaultPrice: 62.50 },
+  { symbol: 'NFLX', name: 'Netflix, Inc.', category: 'tech', algo: 'Momentum Run', consensus: 'Buy', defaultPrice: 875.20 },
+  { symbol: 'UBER', name: 'Uber Technologies', category: 'tech', algo: 'Trend Shift', consensus: 'Buy', defaultPrice: 76.50 },
+  { symbol: 'ORCL', name: 'Oracle Corporation', category: 'tech', algo: 'Cloud Growth', consensus: 'Buy', defaultPrice: 182.40 },
+  { symbol: 'CRM', name: 'Salesforce, Inc.', category: 'tech', algo: 'Enterprise Moat', consensus: 'Buy', defaultPrice: 325.10 },
+  { symbol: 'SHOP', name: 'Shopify Inc.', category: 'tech', algo: 'Breakout Wave', consensus: 'Buy', defaultPrice: 108.50 },
+  { symbol: 'AVGO', name: 'Broadcom Inc.', category: 'semi', algo: 'AI Infrastructure', consensus: 'Strong Buy', defaultPrice: 174.20 },
+  { symbol: 'INTC', name: 'Intel Corporation', category: 'semi', algo: 'Pullback Band', consensus: 'Hold', defaultPrice: 24.20 },
+  // US Blue Chip & Finance
+  { symbol: 'KO', name: 'The Coca-Cola Co.', category: 'value', algo: 'Quality Accumulate', consensus: 'Strong Buy', defaultPrice: 62.50 },
+  { symbol: 'JPM', name: 'JPMorgan Chase & Co.', category: 'value', algo: 'Banking Leader', consensus: 'Buy', defaultPrice: 242.60 },
+  { symbol: 'V', name: 'Visa Inc.', category: 'value', algo: 'Global Payments', consensus: 'Strong Buy', defaultPrice: 312.40 },
+  { symbol: 'MA', name: 'Mastercard Inc.', category: 'value', algo: 'Payment Moat', consensus: 'Strong Buy', defaultPrice: 525.80 },
+  { symbol: 'WMT', name: 'Walmart Inc.', category: 'value', algo: 'Retail Stability', consensus: 'Buy', defaultPrice: 91.20 },
+  { symbol: 'JNJ', name: 'Johnson & Johnson', category: 'value', algo: 'Defensive Value', consensus: 'Hold', defaultPrice: 155.40 },
   { symbol: 'BAC', name: 'Bank of America Corp.', category: 'value', algo: 'Deep Value Banking', consensus: 'Buy', defaultPrice: 46.80 },
-  { symbol: 'AXP', name: 'American Express Co.', category: 'value', algo: 'Financial Network Moat', consensus: 'Strong Buy', defaultPrice: 288.40 },
-  { symbol: 'INTC', name: 'Intel Corporation', category: 'semi', algo: 'Mean Reversion Bottom', consensus: 'Hold', defaultPrice: 24.20 },
-  { symbol: 'UBER', name: 'Uber Technologies', category: 'tech', algo: 'MACD Divergence', consensus: 'Buy', defaultPrice: 76.50 },
+  { symbol: 'AXP', name: 'American Express Co.', category: 'value', algo: 'Financial Network', consensus: 'Strong Buy', defaultPrice: 288.40 },
   { symbol: 'DIS', name: 'The Walt Disney Co.', category: 'value', algo: 'Turnaround Horizon', consensus: 'Hold', defaultPrice: 114.90 },
-  { symbol: 'BTC/USD', name: 'Bitcoin (Crypto)', category: 'crypto', algo: 'Daily RSI Divergence', consensus: 'Strong Buy', defaultPrice: 96420.00 },
-  { symbol: 'ETH/USD', name: 'Ethereum (Crypto)', category: 'crypto', algo: '4H Horizon Confluence', consensus: 'Buy', defaultPrice: 3540.20 },
-  { symbol: 'SOL/USD', name: 'Solana (Crypto)', category: 'crypto', algo: 'High-Velocity Breakout', consensus: 'Strong Buy', defaultPrice: 218.40 }
+  { symbol: 'NKE', name: 'NIKE, Inc.', category: 'value', algo: 'Pullback Recovery', consensus: 'Hold', defaultPrice: 78.40 },
+  // UK & Europe
+  { symbol: 'SHEL.L', name: 'Shell plc (London)', category: 'global', algo: 'Energy Cashflow', consensus: 'Buy', defaultPrice: 26.80 },
+  { symbol: 'HSBA.L', name: 'HSBC Holdings (London)', category: 'global', algo: 'Global Banking', consensus: 'Buy', defaultPrice: 7.45 },
+  { symbol: 'AZN.L', name: 'AstraZeneca (London)', category: 'global', algo: 'Pharma Growth', consensus: 'Buy', defaultPrice: 112.00 },
+  { symbol: 'SAP.DE', name: 'SAP SE (Frankfurt)', category: 'global', algo: 'Enterprise Cloud', consensus: 'Strong Buy', defaultPrice: 228.50 },
+  { symbol: 'MC.PA', name: 'LVMH (Paris)', category: 'global', algo: 'Luxury Moat', consensus: 'Buy', defaultPrice: 645.00 },
+  // India, Pakistan & Asia
+  { symbol: 'RELIANCE.NS', name: 'Reliance Industries (NSE)', category: 'global', algo: 'Conglomerate Leader', consensus: 'Buy', defaultPrice: 1310.00 },
+  { symbol: 'TCS.NS', name: 'Tata Consultancy (NSE)', category: 'global', algo: 'IT Export Moat', consensus: 'Buy', defaultPrice: 4120.00 },
+  { symbol: 'INFY.NS', name: 'Infosys Limited (NSE)', category: 'global', algo: 'Digital Services', consensus: 'Buy', defaultPrice: 1890.00 },
+  { symbol: 'OGDC.KA', name: 'Oil & Gas Dev Co (PSX)', category: 'global', algo: 'Energy Value', consensus: 'Buy', defaultPrice: 185.00 },
+  { symbol: 'LUCK.KA', name: 'Lucky Cement (PSX)', category: 'global', algo: 'Industrial Moat', consensus: 'Buy', defaultPrice: 980.00 },
+  { symbol: 'TM', name: 'Toyota Motor Corp', category: 'global', algo: 'Global Auto Leader', consensus: 'Buy', defaultPrice: 182.00 },
+  { symbol: 'BABA', name: 'Alibaba Group', category: 'global', algo: 'Deep Value Asia', consensus: 'Buy', defaultPrice: 92.40 },
+  // ETFs & Major Indices
+  { symbol: 'SPY', name: 'SPDR S&P 500 ETF', category: 'etf', algo: 'US Market Benchmark', consensus: 'Buy', defaultPrice: 598.40 },
+  { symbol: 'QQQ', name: 'Invesco QQQ (NASDAQ 100)', category: 'etf', algo: 'Tech Index Leader', consensus: 'Strong Buy', defaultPrice: 512.20 },
+  { symbol: 'GLD', name: 'SPDR Gold Shares ETF', category: 'etf', algo: 'Safe Haven Hedge', consensus: 'Buy', defaultPrice: 245.60 },
+  // Crypto
+  { symbol: 'COIN', name: 'Coinbase Global, Inc.', category: 'crypto', algo: 'Momentum Scalp', consensus: 'Strong Buy', defaultPrice: 312.80 },
+  { symbol: 'BTC/USD', name: 'Bitcoin (Crypto)', category: 'crypto', algo: 'Daily Breakout', consensus: 'Strong Buy', defaultPrice: 96420.00 },
+  { symbol: 'ETH/USD', name: 'Ethereum (Crypto)', category: 'crypto', algo: '4H Confluence', consensus: 'Buy', defaultPrice: 3540.20 },
+  { symbol: 'SOL/USD', name: 'Solana (Crypto)', category: 'crypto', algo: 'High-Velocity Move', consensus: 'Strong Buy', defaultPrice: 218.40 }
 ];
 
 // In-memory cache to prevent excessive requests
@@ -88,9 +119,42 @@ export async function fetchLiveQuote(symbol) {
     }
     throw new Error('Empty or zero quote received');
   } catch (err) {
+    // Fallback to Yahoo Finance real-time quote (supports ALL global exchanges: LSE, NSE, PSX, EU, Asia, US)
+    try {
+      const yRes = await fetch(`/api/yahoo/v8/finance/chart/${encodeURIComponent(cleanSym)}?interval=1d&range=5d`);
+      if (yRes.ok) {
+        const yJson = await yRes.json();
+        const meta = yJson?.chart?.result?.[0]?.meta;
+        if (meta && typeof meta.regularMarketPrice === 'number' && meta.regularMarketPrice > 0) {
+          const price = meta.regularMarketPrice;
+          const prev = meta.chartPreviousClose || meta.previousClose || price;
+          const diff = price - prev;
+          const pct = prev > 0 ? (diff / prev) * 100 : 0;
+          const isUp = diff >= 0;
+          const formatted = {
+            symbol: cleanSym,
+            name: meta.longName || meta.shortName || `${cleanSym} Equity`,
+            exchange: meta.exchangeName || 'GLOBAL',
+            price: Number(price.toFixed(2)),
+            change: `${isUp ? '+' : ''}${diff.toFixed(2)}`,
+            changePercent: `${isUp ? '+' : ''}${pct.toFixed(2)}%`,
+            isUp,
+            high: Number((meta.regularMarketDayHigh || price).toFixed(2)),
+            low: Number((meta.regularMarketDayLow || price).toFixed(2)),
+            open: Number((meta.regularMarketOpen || price).toFixed(2)),
+            prevClose: Number(prev.toFixed(2)),
+            updatedAt: new Date().toLocaleTimeString(),
+            source: 'Yahoo Finance Live'
+          };
+          quotesCache.set(cleanSym, { data: formatted, timestamp: Date.now() });
+          return formatted;
+        }
+      }
+    } catch {
+      // fall through to local fallback
+    }
     console.warn(`[marketApi] Live quote failed for ${cleanSym}, fallback used:`, err.message);
-    const fallback = getFallbackQuote(cleanSym);
-    return fallback;
+    return getFallbackQuote(cleanSym);
   }
 }
 
@@ -117,6 +181,62 @@ export async function fetchMultipleQuotes(symbolsList) {
   });
 
   return Promise.all(promises);
+}
+
+/**
+ * Search ALL Global Stock Markets (NASDAQ, NYSE, LSE, NSE/BSE, PSX, EU, Tokyo, ETFs, Crypto)
+ * Uses Yahoo Finance Global Search proxy + Finnhub fallback.
+ */
+export async function searchGlobalCompanies(query) {
+  const q = (query || '').trim();
+  if (q.length < 1) return [];
+
+  const results = [];
+  const seen = new Set();
+
+  // 1. Yahoo Finance Global Search (100,000+ global stocks, ETFs, indices, crypto)
+  try {
+    const res = await fetch(
+      `/api/yahoo/v1/finance/search?q=${encodeURIComponent(q)}&quotesCount=20&newsCount=0`
+    );
+    if (res.ok) {
+      const data = await res.json();
+      for (const item of data.quotes || []) {
+        if (!item.symbol) continue;
+        const sym = item.symbol.toUpperCase();
+        if (seen.has(sym)) continue;
+        seen.add(sym);
+        results.push({
+          symbol: sym,
+          description: item.longname || item.shortname || sym,
+          exchange: item.exchDisp || item.exchange || 'GLOBAL',
+          sector: item.sector || item.typeDisp || 'Equity',
+          type: item.typeDisp || item.quoteType || 'EQUITY'
+        });
+      }
+    }
+  } catch {
+    // fallback to Finnhub below
+  }
+
+  // 2. Merge Finnhub results if Yahoo returned few matches
+  if (results.length < 6) {
+    const fh = await searchFinnhubSymbols(q);
+    for (const r of fh) {
+      const sym = (r.symbol || '').toUpperCase();
+      if (!sym || seen.has(sym)) continue;
+      seen.add(sym);
+      results.push({
+        symbol: sym,
+        description: r.description || sym,
+        exchange: 'US',
+        sector: r.type || 'Equity',
+        type: r.type || 'Common Stock'
+      });
+    }
+  }
+
+  return results.slice(0, 20);
 }
 
 /**

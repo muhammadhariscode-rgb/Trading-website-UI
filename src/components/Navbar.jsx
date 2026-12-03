@@ -11,8 +11,10 @@ export default function Navbar({ activePage, setActivePage, onOpenTrade }) {
   const navLinks = [
     { id: 'home', label: 'Home' },
     { id: 'terminal', label: 'Live Terminal', badge: 'LIVE' },
-    { id: 'buffett', label: 'Buffett Strategy', badge: 'BUFFETT' },
-    { id: 'signals', label: 'Quant Signals' },
+    { id: 'technical', label: 'Technical', badge: 'TECH' },
+    { id: 'fundamental', label: 'Fundamental', badge: 'FUND' },
+    { id: 'buffett', label: 'Value Audit', badge: '7-PILLAR' },
+    { id: 'signals', label: 'Market Signals' },
     { id: 'bookmarks', label: 'Bookmarks', count: bookmarks.length },
     { id: 'markets', label: 'Markets' },
     { id: 'pricing', label: 'Pricing' }
@@ -48,7 +50,7 @@ export default function Navbar({ activePage, setActivePage, onOpenTrade }) {
                 </span>
               </div>
               <span className="text-[10px] text-slate-400 font-medium block leading-none">
-                Algorithmic Intelligence Terminal
+                Market Intelligence Suite
               </span>
             </div>
           </button>
@@ -102,7 +104,7 @@ export default function Navbar({ activePage, setActivePage, onOpenTrade }) {
             <button
               onClick={() => demoLogin('demo@sharkstruefind.com')}
               className="hidden xl:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold transition cursor-pointer"
-              title="One-click test as Alex Vance ($128k balance)"
+              title="One-click test with Demo Account ($128k balance)"
             >
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
               <span>⚡ 1-Click Demo Login</span>
@@ -209,7 +211,7 @@ export default function Navbar({ activePage, setActivePage, onOpenTrade }) {
                 onClick={() => { demoLogin('demo@sharkstruefind.com'); setMobileMenuOpen(false); }}
                 className="w-full py-2 px-3 text-xs font-bold text-emerald-700 bg-emerald-50 rounded-lg border border-emerald-200 text-center"
               >
-                ⚡ 1-Click Demo Login (Alex Vance)
+                ⚡ 1-Click Demo Login ($128k)
               </button>
               <div className="grid grid-cols-2 gap-2">
                 <button

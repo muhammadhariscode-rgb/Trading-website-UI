@@ -479,18 +479,18 @@ export default function BookmarksPage({ onNavigate, onOpenTrade }) {
 
                 </div>
 
-                {/* Bottom Order Execution Actions */}
+                {/* Bottom Analysis Actions */}
                 <div className="mt-5 pt-3 border-t border-slate-100 flex items-center gap-2">
                   {hasSignal ? (
                     <button
-                      onClick={() => handleExecuteTrade(symbol, sig.action)}
+                      onClick={() => onNavigate('terminal', symbol)}
                       className={`flex-1 py-2.5 font-bold text-xs rounded-xl shadow-sm transition flex items-center justify-center gap-1.5 cursor-pointer ${
                         isBuy
                           ? 'bg-emerald-600 hover:bg-emerald-700 active:scale-98 text-white'
                           : 'bg-rose-600 hover:bg-rose-700 active:scale-98 text-white'
                       }`}
                     >
-                      <span>Execute {sig.action} {symbol}</span>
+                      <span>View {symbol} Signal on Chart</span>
                       <span>→</span>
                     </button>
                   ) : (

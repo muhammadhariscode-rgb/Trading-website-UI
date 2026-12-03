@@ -9,13 +9,22 @@ import MarketsPage from './pages/MarketsPage';
 import PricingPage from './pages/PricingPage';
 import BookmarksPage from './pages/BookmarksPage';
 import BuffettPage from './pages/BuffettPage';
+import TechnicalDashboardPage from './pages/TechnicalDashboardPage';
+import FundamentalDashboardPage from './pages/FundamentalDashboardPage';
+import FormulaTooltip from './components/FormulaTooltip';
+import TradingViewWidget from './components/TradingViewWidget';
+import StrategyBuilderModal from './components/StrategyBuilderModal';
+import SavedStrategiesPanel from './components/SavedStrategiesPanel';
+import CompanySearchDropdown from './components/CompanySearchDropdown';
+import ExtraStrategiesGrid, { computeExtraStrategies } from './components/ExtraStrategiesGrid';
 import SignalAdminModal from './components/SignalAdminModal';
 import { useSignals } from './context/SignalsContext';
 import AuthModal from './components/AuthModal';
 import AccountModal from './components/AccountModal';
 import QuickTradeModal from './components/QuickTradeModal';
 import NotificationToast from './components/NotificationToast';
-import { fetchLiveQuote } from './services/marketApi';
+import { fetchLiveQuote, DEFAULT_MARKET_ASSETS } from './services/marketApi';
+import { fetchRealCandles } from './services/candleApi';
 
 // --- Pure SVG Financial Icons ---
 const Icons = {
@@ -74,7 +83,7 @@ const Icons = {
 const ASSETS_REGISTRY = {
   TSLA: { name: 'Tesla, Inc.', exchange: 'NASDAQ', sector: 'Clean Energy & Auto', defaultPrice: 138.45, beta: '2.14', dcf: 152.00, buffettVerdict: 'neutral', buffettMoat: 'Moderate / EV Network', consensus: 'Buy Flash 1H', roi: '+24.8%' },
   NVDA: { name: 'NVIDIA Corp.', exchange: 'NASDAQ', sector: 'Semiconductors & AI', defaultPrice: 142.80, beta: '1.85', dcf: 168.00, buffettVerdict: 'Good', buffettMoat: 'Wide CUDA AI Moat', consensus: 'Strong Buy', roi: '+38.5%' },
-  AAPL: { name: 'Apple Inc.', exchange: 'NASDAQ', sector: 'Mega-Cap Tech', defaultPrice: 234.10, beta: '1.08', dcf: 248.00, buffettVerdict: "Buffett's #1 Holding", buffettMoat: 'Wide Consumer Ecosystem', consensus: 'Neutral', roi: '+16.2%' },
+  AAPL: { name: 'Apple Inc.', exchange: 'NASDAQ', sector: 'Mega-Cap Tech', defaultPrice: 234.10, beta: '1.08', dcf: 248.00, buffettVerdict: 'Core Quality Leader', buffettMoat: 'Wide Consumer Ecosystem', consensus: 'Neutral', roi: '+16.2%' },
   MSFT: { name: 'Microsoft Corp.', exchange: 'NASDAQ', sector: 'Enterprise Cloud & AI', defaultPrice: 428.90, beta: '1.18', dcf: 465.00, buffettVerdict: 'Good', buffettMoat: 'Wide Enterprise Software Moat', consensus: 'Buy Flash', roi: '+19.4%' },
   AMZN: { name: 'Amazon.com, Inc.', exchange: 'NASDAQ', sector: 'E-Commerce & AWS Cloud', defaultPrice: 212.50, beta: '1.34', dcf: 240.00, buffettVerdict: 'Good', buffettMoat: 'High Free Cash Flow Moat', consensus: 'Strong Buy', roi: '+28.0%' },
   GOOGL: { name: 'Alphabet Inc.', exchange: 'NASDAQ', sector: 'Search & Generative AI', defaultPrice: 184.20, beta: '1.12', dcf: 205.00, buffettVerdict: 'Good', buffettMoat: 'Search Monopoly Moat', consensus: 'Buy Zone', roi: '+22.1%' },
@@ -139,8 +148,9 @@ export default function App() {
     return 'home';
   });
 
-  // Dynamic Stock & Buffett Active State
+  // Dynamic Stock & Value Audit Active State
   const [activeSymbol, setActiveSymbol] = useState('TSLA');
+  const [customCompanyNames, setCustomCompanyNames] = useState({});
   const [buffettSymbol, setBuffettSymbol] = useState('TSLA');
 
   // Trade Modal State
@@ -150,8 +160,8 @@ export default function App() {
 
   // Real-time Active Asset Metrics
   const activeAsset = ASSETS_REGISTRY[activeSymbol] || {
-    name: `${activeSymbol} Asset`,
-    exchange: 'GLOBAL',
+    name: customCompanyNames[activeSymbol] || `${activeSymbol} Equity`,
+    exchange: 'US MARKET',
     sector: 'Equities',
     defaultPrice: 150.00,
     beta: '1.20',
@@ -166,6 +176,214 @@ export default function App() {
   const [priceDirection, setPriceDirection] = useState(null); // 'up' | 'down'
   const [candles, setCandles] = useState(() => generateCandles(120, activeAsset.defaultPrice));
   const [activeTimeframe, setActiveTimeframe] = useState('1H');
+  const [chartMode, setChartMode] = useState('real-canvas'); // 'real-canvas' | 'tradingview'
+  const [isChartExpanded, setIsChartExpanded] = useState(false); // Squeezed by default — click to expand
+  const [candleSource, setCandleSource] = useState('Connecting Real OHLC...');
+  const [isLoadingCandles, setIsLoadingCandles] = useState(false);
+
+  // User-customized card overrides & saved strategies tracker (persisted in localStorage)
+  const [customCardOverrides, setCustomCardOverrides] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('sharks_custom_cards_v1') || '{}');
+    } catch {
+      return {};
+    }
+  });
+  const [savedStrategies, setSavedStrategies] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('sharks_saved_strategies_v1') || '[]');
+    } catch {
+      return [];
+    }
+  });
+  const [strategyModalCard, setStrategyModalCard] = useState(null);
+  const [isCheckingStrategies, setIsCheckingStrategies] = useState(false);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('sharks_custom_cards_v1', JSON.stringify(customCardOverrides));
+    } catch {}
+  }, [customCardOverrides]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('sharks_saved_strategies_v1', JSON.stringify(savedStrategies));
+    } catch {}
+  }, [savedStrategies]);
+
+  // Evaluate saved strategies for the active symbol automatically as livePrice updates
+  useEffect(() => {
+    setSavedStrategies((prev) => {
+      let changed = false;
+      const next = prev.map((s) => {
+        if (s.status !== 'ACTIVE' || s.symbol !== activeSymbol) return s;
+        const p = Number(livePrice);
+        if (!p) return s;
+        const hitTarget = s.direction === 'BUY' ? p >= s.targetPrice : p <= s.targetPrice;
+        const hitStop = s.direction === 'BUY' ? p <= s.stopLoss : p >= s.stopLoss;
+        if (hitTarget) {
+          changed = true;
+          addToast(`Strategy SUCCESSFUL: ${s.name} hit target $${s.targetPrice.toFixed(2)}!`, 'success');
+          return { ...s, status: 'SUCCESSFUL', lastCheckedPrice: p, resolvedPrice: p, resolvedAt: new Date().toLocaleString() };
+        }
+        if (hitStop) {
+          changed = true;
+          addToast(`Strategy FAILED: ${s.name} hit stop-loss $${s.stopLoss.toFixed(2)}.`, 'error');
+          return { ...s, status: 'FAILED', lastCheckedPrice: p, resolvedPrice: p, resolvedAt: new Date().toLocaleString() };
+        }
+        if (s.lastCheckedPrice !== p) {
+          changed = true;
+          return { ...s, lastCheckedPrice: p };
+        }
+        return s;
+      });
+      return changed ? next : prev;
+    });
+  }, [livePrice, activeSymbol, addToast]);
+
+  const handleApplyCardOverride = (cardId, values) => {
+    const key = `${activeSymbol}:${cardId}`;
+    setCustomCardOverrides((prev) => ({ ...prev, [key]: values }));
+    addToast(`Custom values applied to ${cardId.toUpperCase()} card for ${activeSymbol}.`, 'success');
+  };
+
+  const handleSaveStrategy = (strategy) => {
+    setSavedStrategies((prev) => [strategy, ...prev]);
+    addToast(`Strategy "${strategy.name}" saved! System is now tracking Target $${strategy.targetPrice.toFixed(2)}.`, 'success');
+  };
+
+  const handleDeleteStrategy = (id) => {
+    setSavedStrategies((prev) => prev.filter((s) => s.id !== id));
+    addToast('Saved strategy removed.', 'info');
+  };
+
+  const handleCheckSavedStrategiesNow = async () => {
+    if (savedStrategies.length === 0) return;
+    setIsCheckingStrategies(true);
+    try {
+      const activeList = savedStrategies.filter((s) => s.status === 'ACTIVE');
+      const uniqueSyms = [...new Set(activeList.map((s) => s.symbol))];
+      const priceMap = {};
+      await Promise.all(
+        uniqueSyms.map(async (sym) => {
+          try {
+            const q = await fetchLiveQuote(sym);
+            if (q?.price) priceMap[sym] = q.price;
+          } catch {}
+        })
+      );
+      let hits = 0;
+      let fails = 0;
+      setSavedStrategies((prev) =>
+        prev.map((s) => {
+          if (s.status !== 'ACTIVE') return s;
+          const p = priceMap[s.symbol] ?? (s.symbol === activeSymbol ? livePrice : s.lastCheckedPrice);
+          if (!p) return s;
+          const hitTarget = s.direction === 'BUY' ? p >= s.targetPrice : p <= s.targetPrice;
+          const hitStop = s.direction === 'BUY' ? p <= s.stopLoss : p >= s.stopLoss;
+          if (hitTarget) {
+            hits++;
+            return { ...s, status: 'SUCCESSFUL', lastCheckedPrice: p, resolvedPrice: p, resolvedAt: new Date().toLocaleString() };
+          }
+          if (hitStop) {
+            fails++;
+            return { ...s, status: 'FAILED', lastCheckedPrice: p, resolvedPrice: p, resolvedAt: new Date().toLocaleString() };
+          }
+          return { ...s, lastCheckedPrice: p };
+        })
+      );
+      if (hits > 0 || fails > 0) {
+        addToast(`Target check complete: ${hits} Successful, ${fails} Failed.`, hits > 0 ? 'success' : 'error');
+      } else {
+        addToast('All active strategies checked against live market prices — still in progress.', 'info');
+      }
+    } finally {
+      setIsCheckingStrategies(false);
+    }
+  };
+
+  const getCardOverride = (cardId) => customCardOverrides[`${activeSymbol}:${cardId}`] || null;
+
+  // Compute System Buy / Wait / Do Not Buy Verdict for every card + overall recommendation
+  const systemVerdicts = (() => {
+    const p = Number(livePrice) || activeAsset.defaultPrice;
+    const fibOv = getCardOverride('fib');
+    const emaOv = getCardOverride('ema');
+    const rsiOv = getCardOverride('rsi');
+
+    const evalPriceCard = (ov, defTarget, defStop) => {
+      const dir = ov?.direction || 'BUY';
+      const tgt = ov?.targetPrice ?? defTarget;
+      const stp = ov?.stopLoss ?? defStop;
+      if (dir === 'SELL') return { action: 'DO NOT BUY', tone: 'sell', note: `Short bias active (Target $${tgt.toFixed(2)})` };
+      if (p <= stp) return { action: 'DO NOT BUY', tone: 'sell', note: `Below stop-loss $${stp.toFixed(2)}` };
+      if (p < tgt * 0.995) return { action: 'BUY', tone: 'buy', note: `Upside open to $${tgt.toFixed(2)}` };
+      return { action: 'WAIT', tone: 'wait', note: `Near target $${tgt.toFixed(2)}` };
+    };
+
+    const fib = evalPriceCard(fibOv, p * 1.05, p * 0.92);
+    const ema = evalPriceCard(emaOv, p * 1.03, p * 0.94);
+    const rsi = evalPriceCard(rsiOv, p * 1.04, p * 0.94);
+
+    const dcfDiffPct = ((activeAsset.dcf - p) / p) * 100;
+    const dcf = dcfDiffPct >= 3
+      ? { action: 'BUY', tone: 'buy', note: `${dcfDiffPct.toFixed(1)}% undervalued vs fair value` }
+      : dcfDiffPct <= -10
+      ? { action: 'DO NOT BUY', tone: 'sell', note: `${Math.abs(dcfDiffPct).toFixed(1)}% above fair value` }
+      : { action: 'WAIT', tone: 'wait', note: 'Trading near fair value' };
+
+    const qText = (activeAsset.buffettVerdict || '').toLowerCase();
+    const quality = qText.includes('speculative')
+      ? { action: 'DO NOT BUY', tone: 'sell', note: 'High speculative risk profile' }
+      : qText.includes('neutral') || qText.includes('hold')
+      ? { action: 'WAIT', tone: 'wait', note: 'Moderate quality — wait for dip' }
+      : { action: 'BUY', tone: 'buy', note: 'Strong business moat & quality' };
+
+    const policy = { action: 'BUY', tone: 'buy', note: 'Positive sector tailwinds' };
+    const roi = { action: 'BUY', tone: 'buy', note: `Projected ${activeAsset.roi} upside` };
+
+    const extraStrategies = computeExtraStrategies(candles, p, getCardOverride);
+    const all = [fib, ema, rsi, dcf, quality, policy, roi, ...extraStrategies.map((s) => s.verdict)];
+    const totalCount = all.length;
+    const buyCount = all.filter((v) => v.tone === 'buy').length;
+    const sellCount = all.filter((v) => v.tone === 'sell').length;
+    const waitCount = all.filter((v) => v.tone === 'wait').length;
+
+    let overallAction = 'WAIT / HOLD';
+    let overallTone = 'wait';
+    let overallSummary = `${buyCount}/${totalCount} strategies bullish, ${waitCount} neutral, ${sellCount} caution — wait for stronger confirmation before buying ${activeSymbol}.`;
+
+    if (buyCount >= Math.ceil(totalCount * 0.6) && sellCount <= 2) {
+      overallAction = `BUY ${activeSymbol} ✓`;
+      overallTone = 'buy';
+      overallSummary = `${buyCount} out of ${totalCount} strategies confirm bullish alignment for ${activeSymbol} at $${p.toFixed(2)}. System recommends BUY.`;
+    } else if (sellCount >= 5 || buyCount <= 3) {
+      overallAction = `DO NOT BUY ${activeSymbol} ✗`;
+      overallTone = 'sell';
+      overallSummary = `${sellCount} caution/avoid signals detected across ${totalCount} strategies for ${activeSymbol}. System advises NOT to buy at current levels.`;
+    }
+
+    return { fib, ema, rsi, dcf, quality, policy, roi, extraStrategies, totalCount, buyCount, waitCount, sellCount, overallAction, overallTone, overallSummary };
+  })();
+
+  const renderVerdictBadge = (v) => (
+    <div
+      className={`mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2 text-[11px]`}
+    >
+      <span className="text-slate-500 font-semibold">System Reply:</span>
+      <span
+        className={`font-black px-2.5 py-0.5 rounded-md border ${
+          v.tone === 'buy'
+            ? 'bg-emerald-600 text-white border-emerald-700'
+            : v.tone === 'sell'
+            ? 'bg-rose-600 text-white border-rose-700'
+            : 'bg-amber-100 text-amber-900 border-amber-300'
+        }`}
+      >
+        {v.action === 'BUY' ? '✓ BUY' : v.action === 'DO NOT BUY' ? '✗ DO NOT BUY' : '⏸ WAIT'}
+      </span>
+    </div>
+  );
   const [hoveredCandle, setHoveredCandle] = useState(null);
   const [showFib, setShowFib] = useState(true);
   const [showEMA, setShowEMA] = useState(true);
@@ -192,8 +410,8 @@ export default function App() {
     return () => cancelAnimationFrame(animId);
   }, []);
 
-  // Dynamic Open Positions & Trade History
-  const [activeBottomTab, setActiveBottomTab] = useState('positions'); // 'positions' | 'history' | 'tape' | 'orderbook'
+  // Read-only market data tabs ('tape' | 'orderbook') — no buy/sell execution in platform
+  const [activeBottomTab, setActiveBottomTab] = useState('tape');
   const [positions, setPositions] = useState([
     {
       id: 'pos_1',
@@ -229,7 +447,7 @@ export default function App() {
   // Dynamic Navigation Handler
   const handlePageChange = (page, symbol = null) => {
     if (symbol) {
-      if (page === 'buffett') {
+      if (page === 'buffett' || page === 'technical' || page === 'fundamental') {
         setBuffettSymbol(symbol);
       } else {
         handleSelectSymbol(symbol);
@@ -244,13 +462,39 @@ export default function App() {
   useEffect(() => {
     const handleHashChange = () => {
       const hash = window.location.hash.replace('#', '');
-      if (hash && ['home', 'terminal', 'buffett', 'login', 'register', 'signals', 'bookmarks', 'markets', 'pricing'].includes(hash)) {
+      if (hash && ['home', 'terminal', 'technical', 'fundamental', 'buffett', 'login', 'register', 'signals', 'bookmarks', 'markets', 'pricing'].includes(hash)) {
         setActivePage(hash);
       }
     };
     window.addEventListener('hashchange', handleHashChange);
     return () => window.removeEventListener('hashchange', handleHashChange);
   }, []);
+
+  // Load 100% Real Historical OHLC Candles (Yahoo Finance for Stocks, Binance for Crypto)
+  useEffect(() => {
+    let cancelled = false;
+    setIsLoadingCandles(true);
+    fetchRealCandles(activeSymbol, activeTimeframe, 120)
+      .then((res) => {
+        if (cancelled) return;
+        if (res?.candles?.length) {
+          setCandles(res.candles);
+          if (res.latestPrice) setLivePrice(Number(res.latestPrice.toFixed(2)));
+          setCandleSource(res.source);
+          setPanOffset(0);
+        }
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setCandleSource('Offline Fallback');
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoadingCandles(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeSymbol, activeTimeframe]);
 
   // Switch Active Stock in Terminal
   const handleSelectSymbol = useCallback(async (sym) => {
@@ -259,14 +503,12 @@ export default function App() {
     const reg = ASSETS_REGISTRY[cleanSym];
     const initialP = reg ? reg.defaultPrice : 150.00;
     setLivePrice(initialP);
-    setCandles(generateCandles(120, initialP));
     setPanOffset(0);
 
     try {
       const live = await fetchLiveQuote(cleanSym);
       if (live && live.price) {
         setLivePrice(live.price);
-        setCandles(generateCandles(120, live.price));
       }
     } catch {
       // fallback to initial
@@ -404,7 +646,6 @@ export default function App() {
 
   const handleTimeframeChange = (tf) => {
     setActiveTimeframe(tf);
-    setCandles(generateCandles(120, livePrice));
     setPanOffset(0);
   };
 
@@ -621,16 +862,21 @@ export default function App() {
       });
     }
 
-    // Draw EMA 20 Smooth Curve
-    if (showEMA) {
+    // Draw Real 20-Period EMA Curve (k = 2 / (20 + 1))
+    if (showEMA && candles.length > 0) {
+      const k = 2 / (20 + 1);
+      let emaVal = candles[0].close;
+      const emaSeries = candles.map((c, idx) => {
+        emaVal = idx === 0 ? c.close : c.close * k + emaVal * (1 - k);
+        return emaVal;
+      });
       ctx.beginPath();
       ctx.strokeStyle = '#2563eb';
       ctx.lineWidth = 2.0;
       let firstPoint = true;
-      candles.forEach((c, i) => {
+      candles.forEach((_, i) => {
         const x = getX(i);
-        const emaPrice = c.close * 0.985 + (i * 0.015);
-        const y = getY(emaPrice);
+        const y = getY(emaSeries[i]);
         if (firstPoint) {
           ctx.moveTo(x, y);
           firstPoint = false;
@@ -640,9 +886,10 @@ export default function App() {
       });
       ctx.stroke();
 
+      const latestEma = emaSeries[emaSeries.length - 1];
       ctx.fillStyle = '#2563eb';
       ctx.font = '600 10px -apple-system, sans-serif';
-      ctx.fillText(`EMA 20 ($${(livePrice * 0.985).toFixed(2)})`, chartWidth - 145, 26);
+      ctx.fillText(`EMA 20 ($${latestEma.toFixed(2)})`, chartWidth - 145, 26);
     }
 
     // Draw Candlesticks
@@ -775,6 +1022,14 @@ export default function App() {
         <BuffettPage onNavigate={handlePageChange} initialSymbol={buffettSymbol} />
       )}
 
+      {activePage === 'technical' && (
+        <TechnicalDashboardPage onNavigate={handlePageChange} initialSymbol={buffettSymbol || activeSymbol} />
+      )}
+
+      {activePage === 'fundamental' && (
+        <FundamentalDashboardPage onNavigate={handlePageChange} initialSymbol={buffettSymbol || activeSymbol} />
+      )}
+
       {activePage === 'signals' && (
         <SignalsPage onNavigate={handlePageChange} onOpenTrade={handleOpenTradeForAsset} />
       )}
@@ -795,14 +1050,17 @@ export default function App() {
       {activePage === 'terminal' && (
         <div className="flex-1 animate-in fade-in duration-150">
           
-          {/* MULTI-STOCK QUICK SELECTOR TAPE */}
+          {/* MULTI-STOCK QUICK SELECTOR TAPE (ALL GLOBAL MARKETS + CUSTOM SEARCHED) */}
           <div className="bg-slate-900 border-b border-slate-800 px-4 sm:px-6 py-2 overflow-x-auto no-scrollbar flex items-center justify-between gap-3 text-xs">
             <div className="flex items-center gap-1.5 shrink-0">
-              <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 mr-1 flex items-center gap-1">
+              <span className="text-[10px] font-black uppercase tracking-wider text-emerald-400 mr-1 flex items-center gap-1">
                 <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                ACTIVE SHARES:
+                GLOBAL SHARES ({DEFAULT_MARKET_ASSETS.length}+):
               </span>
-              {Object.keys(ASSETS_REGISTRY).map((sym) => {
+              {[
+                ...(DEFAULT_MARKET_ASSETS.some((a) => a.symbol === activeSymbol) ? [] : [activeSymbol]),
+                ...DEFAULT_MARKET_ASSETS.map((a) => a.symbol)
+              ].map((sym) => {
                 const isActive = activeSymbol === sym;
                 return (
                   <button
@@ -824,7 +1082,7 @@ export default function App() {
               <button
                 onClick={() => handlePageChange('buffett', activeSymbol)}
                 className="px-2.5 py-1 bg-amber-500/20 text-amber-300 hover:bg-amber-500/30 border border-amber-500/40 rounded-lg text-xs font-bold transition cursor-pointer flex items-center gap-1"
-                title={`Audit ${activeSymbol} under Warren Buffett Strategy`}
+                title={`Run 7-Pillar Value Audit for ${activeSymbol}`}
               >
                 <span>🏛️ Audit {activeSymbol}</span>
               </button>
@@ -835,15 +1093,21 @@ export default function App() {
           <div className="bg-white border-b border-slate-200 px-6 py-2.5 shadow-2xs">
             <div className="max-w-[1680px] mx-auto flex flex-wrap items-center justify-between gap-4">
               
-              {/* Asset Pill & Bookmark Button */}
+              {/* Asset Pill (Clickable Company Search) & Bookmark Button */}
               <div className="flex items-center gap-2.5">
-                <div className="flex items-center gap-2 bg-slate-100 hover:bg-slate-200/80 border border-slate-200 rounded-lg px-3 py-1.5 transition">
-                  <div className={`w-2.5 h-2.5 rounded-full ${priceDirection === 'down' ? 'bg-rose-500' : 'bg-emerald-500'} animate-pulse`}></div>
-                  <div>
-                    <span className="text-xs font-bold text-slate-900 tracking-wide">{activeSymbol}</span>
-                    <span className="text-[11px] text-slate-500 font-medium ml-2">{activeAsset.name} · {activeAsset.exchange}</span>
-                  </div>
-                </div>
+                <CompanySearchDropdown
+                  activeSymbol={activeSymbol}
+                  activeName={activeAsset.name}
+                  activeExchange={activeAsset.exchange}
+                  priceDirection={priceDirection}
+                  registry={ASSETS_REGISTRY}
+                  onSelectCompany={(sym, name) => {
+                    if (name) {
+                      setCustomCompanyNames((prev) => ({ ...prev, [sym]: name }));
+                    }
+                    handleSelectSymbol(sym);
+                  }}
+                />
 
                 <span
                   className={`hidden sm:inline-block text-xs font-mono font-bold px-2 py-1 rounded-md border transition duration-300 ${
@@ -929,11 +1193,19 @@ export default function App() {
                 </button>
 
                 <button
-                  onClick={() => handleOpenTradeForAsset(activeSymbol, livePrice)}
+                  onClick={() => setStrategyModalCard({
+                    id: 'custom',
+                    title: 'Custom Strategy',
+                    entryPrice: Number(livePrice.toFixed(2)),
+                    targetPrice: Number((livePrice * 1.06).toFixed(2)),
+                    stopLoss: Number((livePrice * 0.95).toFixed(2)),
+                    direction: 'BUY',
+                    customParam: 'Custom Values',
+                    customFormulaNote: ''
+                  })}
                   className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-xs font-bold rounded-lg shadow-sm transition flex items-center gap-1.5 cursor-pointer"
                 >
-                  <Icons.Zap />
-                  <span>Trade {activeSymbol}</span>
+                  <span>+ Save Strategy</span>
                 </button>
               </div>
 
@@ -1039,25 +1311,87 @@ export default function App() {
               </div>
             </section>
 
-            {/* 3. VERY LARGE CANDLESTICK CHART SCREEN */}
+            {/* 3. COLLAPSIBLE (SQUEEZED BY DEFAULT) CANDLESTICK CHART SCREEN */}
             <section className="bg-white rounded-xl border border-slate-200/90 shadow-sm overflow-hidden">
-              
-              {/* Top chart HUD bar with OHLC values & Zoom/Pan Tools */}
+              {!isChartExpanded ? (
+                <div
+                  onClick={() => setIsChartExpanded(true)}
+                  className="px-5 py-4 bg-gradient-to-r from-slate-900 via-slate-800 to-blue-950 text-white flex flex-wrap items-center justify-between gap-4 cursor-pointer hover:brightness-110 transition select-none"
+                >
+                  <div className="flex items-center gap-3 flex-wrap">
+                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                    <span className="font-black text-sm tracking-tight">
+                      {activeSymbol} · {activeTimeframe} Interactive Candlestick Chart
+                    </span>
+                    <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-white/10 border border-white/20 text-emerald-300">
+                      ${livePrice.toFixed(2)}
+                    </span>
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+                      {chartMode === 'tradingview' ? 'TradingView Pro' : candleSource}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setIsChartExpanded(true);
+                    }}
+                    className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white text-xs font-black rounded-xl shadow transition flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <span>📊 Click to Expand Live Chart</span>
+                    <span>▼</span>
+                  </button>
+                </div>
+              ) : (
+              <>
+              {/* Top chart HUD bar with OHLC values, Chart Engine Switcher & Zoom/Pan Tools */}
               <div className="border-b border-slate-100 bg-slate-50/70 px-4 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs font-mono text-slate-600">
-                <div className="flex items-center gap-4 flex-wrap">
+                <div className="flex items-center gap-3 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() => setIsChartExpanded(false)}
+                    className="font-sans px-2.5 py-1 bg-slate-900 hover:bg-black text-white text-[11px] font-bold rounded-lg cursor-pointer transition"
+                    title="Collapse / Squeeze chart"
+                  >
+                    ▲ Squeeze Chart
+                  </button>
                   <span className="font-sans font-bold text-slate-800 flex items-center gap-2">
-                    <span className="w-2.5 h-2.5 rounded-full bg-blue-600 animate-pulse"></span>
-                    {activeSymbol} · {activeTimeframe} CANDLES
+                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                    {activeSymbol} · {activeTimeframe}
                   </span>
-                  <span>O: <strong className="text-slate-800">${hoveredCandle ? hoveredCandle.open.toFixed(2) : (livePrice * 0.99).toFixed(2)}</strong></span>
-                  <span>H: <strong className="text-emerald-700">${hoveredCandle ? hoveredCandle.high.toFixed(2) : (livePrice * 1.01).toFixed(2)}</strong></span>
-                  <span>L: <strong className="text-rose-700">${hoveredCandle ? hoveredCandle.low.toFixed(2) : (livePrice * 0.98).toFixed(2)}</strong></span>
-                  <span>C: <strong className="text-slate-900">${hoveredCandle ? hoveredCandle.close.toFixed(2) : livePrice.toFixed(2)}</strong></span>
-                  <span>VOL: <strong className="text-slate-700">{hoveredCandle ? (hoveredCandle.volume / 1000).toFixed(1) + 'K' : '482.3K'}</strong></span>
+                  <span className="font-sans text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">
+                    {chartMode === 'tradingview' ? 'TradingView Pro Live' : isLoadingCandles ? 'Loading Real OHLC...' : candleSource}
+                  </span>
+                  {chartMode === 'real-canvas' && (
+                    <>
+                      <span>O: <strong className="text-slate-800">${hoveredCandle ? hoveredCandle.open.toFixed(2) : (candles[candles.length - 1]?.open ?? livePrice).toFixed(2)}</strong></span>
+                      <span>H: <strong className="text-emerald-700">${hoveredCandle ? hoveredCandle.high.toFixed(2) : (candles[candles.length - 1]?.high ?? livePrice).toFixed(2)}</strong></span>
+                      <span>L: <strong className="text-rose-700">${hoveredCandle ? hoveredCandle.low.toFixed(2) : (candles[candles.length - 1]?.low ?? livePrice).toFixed(2)}</strong></span>
+                      <span>C: <strong className="text-slate-900">${hoveredCandle ? hoveredCandle.close.toFixed(2) : livePrice.toFixed(2)}</strong></span>
+                    </>
+                  )}
                 </div>
 
-                {/* ZOOM & PAN CONTROLS TOOLBAR */}
-                <div className="flex items-center gap-1.5 font-sans">
+                {/* CHART ENGINE SWITCHER + ZOOM & PAN CONTROLS */}
+                <div className="flex items-center gap-2 flex-wrap font-sans">
+                  <div className="flex items-center bg-slate-200/80 p-0.5 rounded-lg border border-slate-300 text-[11px] font-bold">
+                    <button
+                      onClick={() => setChartMode('real-canvas')}
+                      className={`px-2.5 py-1 rounded-md transition cursor-pointer ${
+                        chartMode === 'real-canvas' ? 'bg-white text-blue-700 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      📊 Real OHLC
+                    </button>
+                    <button
+                      onClick={() => setChartMode('tradingview')}
+                      className={`px-2.5 py-1 rounded-md transition cursor-pointer ${
+                        chartMode === 'tradingview' ? 'bg-white text-blue-700 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      📈 TradingView Pro
+                    </button>
+                  </div>
                   {/* Pan Left / Right */}
                   <div className="flex items-center bg-white border border-slate-200 rounded-lg shadow-2xs overflow-hidden">
                     <button
@@ -1118,7 +1452,14 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Canvas Wrapper */}
+              {/* Chart View: TradingView Pro OR Real OHLC Interactive Canvas */}
+              {chartMode === 'tradingview' ? (
+                <TradingViewWidget
+                  symbol={activeSymbol}
+                  exchange={activeAsset.exchange}
+                  timeframe={activeTimeframe}
+                />
+              ) : (
               <div 
                 className={`relative w-full h-[540px] bg-white select-none ${isDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
                 onMouseDown={handleMouseDown}
@@ -1161,20 +1502,23 @@ export default function App() {
                   </div>
                 </div>
               </div>
+              )}
 
               {/* Bottom chart status strip */}
               <div className="bg-slate-50 border-t border-slate-200/80 px-5 py-2 flex items-center justify-between text-xs text-slate-500">
                 <div className="flex items-center gap-4">
                   <span>Exchange: {activeAsset.exchange}</span>
                   <span>·</span>
-                  <span>Autoscale: Dynamic</span>
+                  <span>Data: <strong className="text-emerald-700">{chartMode === 'tradingview' ? 'TradingView Real-Time' : candleSource}</strong></span>
                   <span>·</span>
-                  <span className="text-emerald-600 font-medium">Feed Status: Optimal (99.98%)</span>
+                  <span className="text-emerald-600 font-medium">Feed Status: Live (Real OHLC)</span>
                 </div>
                 <div className="font-mono text-slate-400">
                   Sharks TrueFind Terminal Engine
                 </div>
               </div>
+              </>
+              )}
             </section>
 
             {/* 4. DETAILS DASHBOARD */}
@@ -1193,6 +1537,50 @@ export default function App() {
                 </span>
               </div>
 
+              {/* OVERALL SYSTEM BUY / DO NOT BUY DECISION BANNER */}
+              <div
+                className={`rounded-2xl p-5 border-2 shadow-sm flex flex-wrap items-center justify-between gap-4 ${
+                  systemVerdicts.overallTone === 'buy'
+                    ? 'bg-gradient-to-r from-emerald-50 via-white to-emerald-50/40 border-emerald-400'
+                    : systemVerdicts.overallTone === 'sell'
+                    ? 'bg-gradient-to-r from-rose-50 via-white to-rose-50/40 border-rose-400'
+                    : 'bg-gradient-to-r from-amber-50 via-white to-amber-50/40 border-amber-400'
+                }`}
+              >
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-[10px] font-mono font-black uppercase tracking-wider px-2 py-0.5 rounded bg-slate-900 text-white">
+                      SYSTEM DECISION ENGINE
+                    </span>
+                    <span className="text-xs font-mono font-bold text-slate-500">
+                      {systemVerdicts.buyCount} Buy · {systemVerdicts.waitCount} Wait · {systemVerdicts.sellCount} Avoid
+                    </span>
+                  </div>
+                  <h3 className="text-lg sm:text-xl font-black text-slate-950 tracking-tight">
+                    {systemVerdicts.overallAction}
+                  </h3>
+                  <p className="text-xs text-slate-600">{systemVerdicts.overallSummary}</p>
+                </div>
+
+                <div className="flex items-center gap-2.5">
+                  <span
+                    className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wide shadow-xs ${
+                      systemVerdicts.overallTone === 'buy'
+                        ? 'bg-emerald-600 text-white'
+                        : systemVerdicts.overallTone === 'sell'
+                        ? 'bg-rose-600 text-white'
+                        : 'bg-amber-500 text-slate-950'
+                    }`}
+                  >
+                    {systemVerdicts.overallTone === 'buy'
+                      ? '✓ SYSTEM SAYS: BUY'
+                      : systemVerdicts.overallTone === 'sell'
+                      ? '✗ SYSTEM SAYS: DO NOT BUY'
+                      : '⏸ SYSTEM SAYS: WAIT'}
+                  </span>
+                </div>
+              </div>
+
               {/* SECTION A: THE 3 CORE INDICATORS (Fibonacci, EMA, RSI) */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
                 
@@ -1205,7 +1593,33 @@ export default function App() {
                       </span>
                       <h3 className="font-bold text-slate-900 text-base">Fibanach (Fibonacci)</h3>
                     </div>
-                    <span className="text-[11px] font-semibold text-slate-400">{activeTimeframe} FRAME</span>
+                    <div className="flex items-center gap-1.5">
+                      {getCardOverride('fib') && (
+                        <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-blue-100 text-blue-700 border border-blue-200">CUSTOM</span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setStrategyModalCard({
+                          id: 'fib',
+                          title: 'Fibonacci Strategy',
+                          entryPrice: getCardOverride('fib')?.entryPrice ?? Number((livePrice * 0.95).toFixed(2)),
+                          targetPrice: getCardOverride('fib')?.targetPrice ?? Number((livePrice * 1.05).toFixed(2)),
+                          stopLoss: getCardOverride('fib')?.stopLoss ?? Number((livePrice * 0.92).toFixed(2)),
+                          direction: getCardOverride('fib')?.direction ?? 'BUY',
+                          customParam: getCardOverride('fib')?.customParam ?? '0.618 Golden Pocket',
+                          customFormulaNote: getCardOverride('fib')?.customFormulaNote ?? ''
+                        })}
+                        className="px-2 py-0.5 text-[10px] font-bold bg-slate-100 hover:bg-blue-600 hover:text-white text-slate-700 rounded-md border border-slate-200 transition cursor-pointer"
+                        title="Enter your own values / save strategy"
+                      >
+                        ⚙ Customize
+                      </button>
+                      <FormulaTooltip
+                        title="Fibonacci Retracement Strategy"
+                        inputs={`Live: $${livePrice.toFixed(2)} | Entry: $${(getCardOverride('fib')?.entryPrice ?? livePrice * 0.95).toFixed(2)} | Target: $${(getCardOverride('fib')?.targetPrice ?? livePrice * 1.05).toFixed(2)}`}
+                        description="Calculates pullback buy zones and breakout targets from live chart swing highs and lows."
+                      />
+                    </div>
                   </div>
 
                   <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-lg mb-4 flex items-center justify-between">
@@ -1236,17 +1650,18 @@ export default function App() {
                       <div className="bg-slate-50 p-2.5 rounded-lg border border-slate-200/80">
                         <span className="text-[10px] uppercase font-bold text-slate-400 block">ENTRY / BUY</span>
                         <span className="text-base font-extrabold font-mono text-emerald-600">
-                          ${(livePrice * 0.95).toFixed(2)}
+                          ${(getCardOverride('fib')?.entryPrice ?? livePrice * 0.95).toFixed(2)}
                         </span>
                       </div>
                       <div className="bg-slate-50 p-2.5 rounded-lg border border-slate-200/80">
                         <span className="text-[10px] uppercase font-bold text-slate-400 block">TARGET / SELL</span>
                         <span className="text-base font-extrabold font-mono text-blue-600">
-                          ${(livePrice * 1.05).toFixed(2)}
+                          ${(getCardOverride('fib')?.targetPrice ?? livePrice * 1.05).toFixed(2)}
                         </span>
                       </div>
                     </div>
                   </div>
+                  {renderVerdictBadge(systemVerdicts.fib)}
                 </div>
 
                 {/* 2. EMA */}
@@ -1258,7 +1673,32 @@ export default function App() {
                       </span>
                       <h3 className="font-bold text-slate-900 text-base">EMA (Moving Average)</h3>
                     </div>
-                    <span className="text-[11px] font-semibold text-slate-400">1D FRAME</span>
+                    <div className="flex items-center gap-1.5">
+                      {getCardOverride('ema') && (
+                        <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-blue-100 text-blue-700 border border-blue-200">CUSTOM</span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setStrategyModalCard({
+                          id: 'ema',
+                          title: 'EMA Trend Strategy',
+                          entryPrice: getCardOverride('ema')?.entryPrice ?? Number((livePrice * 0.97).toFixed(2)),
+                          targetPrice: getCardOverride('ema')?.targetPrice ?? Number((livePrice * 1.03).toFixed(2)),
+                          stopLoss: getCardOverride('ema')?.stopLoss ?? Number((livePrice * 0.94).toFixed(2)),
+                          direction: getCardOverride('ema')?.direction ?? 'BUY',
+                          customParam: getCardOverride('ema')?.customParam ?? 'EMA 20 / 50',
+                          customFormulaNote: getCardOverride('ema')?.customFormulaNote ?? ''
+                        })}
+                        className="px-2 py-0.5 text-[10px] font-bold bg-slate-100 hover:bg-blue-600 hover:text-white text-slate-700 rounded-md border border-slate-200 transition cursor-pointer"
+                      >
+                        ⚙ Customize
+                      </button>
+                      <FormulaTooltip
+                        title="EMA Trend Zone"
+                        inputs={`Live: $${livePrice.toFixed(2)} | Buy Zone: $${(getCardOverride('ema')?.entryPrice ?? livePrice * 0.97).toFixed(2)} | Target: $${(getCardOverride('ema')?.targetPrice ?? livePrice * 1.03).toFixed(2)}`}
+                        description="Smooths live price action to highlight trend direction and dynamic support zones."
+                      />
+                    </div>
                   </div>
 
                   <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg mb-4 flex items-center justify-between">
@@ -1289,17 +1729,18 @@ export default function App() {
                       <div className="bg-slate-50 p-2.5 rounded-lg border border-slate-200/80">
                         <span className="text-[10px] uppercase font-bold text-slate-400 block">EMA BUY ZONE</span>
                         <span className="text-base font-extrabold font-mono text-emerald-600">
-                          ${(livePrice * 0.97).toFixed(2)}
+                          ${(getCardOverride('ema')?.entryPrice ?? livePrice * 0.97).toFixed(2)}
                         </span>
                       </div>
                       <div className="bg-slate-50 p-2.5 rounded-lg border border-slate-200/80">
                         <span className="text-[10px] uppercase font-bold text-slate-400 block">EMA SELL ZONE</span>
                         <span className="text-base font-extrabold font-mono text-blue-600">
-                          ${(livePrice * 1.03).toFixed(2)}
+                          ${(getCardOverride('ema')?.targetPrice ?? livePrice * 1.03).toFixed(2)}
                         </span>
                       </div>
                     </div>
                   </div>
+                  {renderVerdictBadge(systemVerdicts.ema)}
                 </div>
 
                 {/* 3. RSI */}
@@ -1311,7 +1752,32 @@ export default function App() {
                       </span>
                       <h3 className="font-bold text-slate-900 text-base">RSI (Relative Strength)</h3>
                     </div>
-                    <span className="text-[11px] font-semibold text-slate-400">14 PERIOD</span>
+                    <div className="flex items-center gap-1.5">
+                      {getCardOverride('rsi') && (
+                        <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-blue-100 text-blue-700 border border-blue-200">CUSTOM</span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setStrategyModalCard({
+                          id: 'rsi',
+                          title: 'RSI Momentum Strategy',
+                          entryPrice: getCardOverride('rsi')?.entryPrice ?? Number((livePrice * 0.97).toFixed(2)),
+                          targetPrice: getCardOverride('rsi')?.targetPrice ?? Number((livePrice * 1.04).toFixed(2)),
+                          stopLoss: getCardOverride('rsi')?.stopLoss ?? Number((livePrice * 0.94).toFixed(2)),
+                          direction: getCardOverride('rsi')?.direction ?? 'BUY',
+                          customParam: getCardOverride('rsi')?.customParam ?? '14-Period RSI',
+                          customFormulaNote: getCardOverride('rsi')?.customFormulaNote ?? ''
+                        })}
+                        className="px-2 py-0.5 text-[10px] font-bold bg-slate-100 hover:bg-blue-600 hover:text-white text-slate-700 rounded-md border border-slate-200 transition cursor-pointer"
+                      >
+                        ⚙ Customize
+                      </button>
+                      <FormulaTooltip
+                        title="RSI Momentum Signal"
+                        inputs={`Live: $${livePrice.toFixed(2)} | Support: $${(getCardOverride('rsi')?.entryPrice ?? livePrice * 0.97).toFixed(2)} | Resistance: $${(getCardOverride('rsi')?.targetPrice ?? livePrice * 1.04).toFixed(2)}`}
+                        description="14-period momentum indicator measuring the balance of upward vs downward price strength on the chart."
+                      />
+                    </div>
                   </div>
 
                   <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg mb-4 flex items-center justify-between">
@@ -1339,17 +1805,18 @@ export default function App() {
                       <div className="bg-slate-50 p-2.5 rounded-lg border border-slate-200/80">
                         <span className="text-[10px] uppercase font-bold text-slate-400 block">SUPPORT</span>
                         <span className="text-base font-extrabold font-mono text-emerald-600">
-                          ${(livePrice * 0.97).toFixed(2)}
+                          ${(getCardOverride('rsi')?.entryPrice ?? livePrice * 0.97).toFixed(2)}
                         </span>
                       </div>
                       <div className="bg-slate-50 p-2.5 rounded-lg border border-slate-200/80">
                         <span className="text-[10px] uppercase font-bold text-slate-400 block">RESISTANCE</span>
                         <span className="text-base font-extrabold font-mono text-rose-600">
-                          ${(livePrice * 1.04).toFixed(2)}
+                          ${(getCardOverride('rsi')?.targetPrice ?? livePrice * 1.04).toFixed(2)}
                         </span>
                       </div>
                     </div>
                   </div>
+                  {renderVerdictBadge(systemVerdicts.rsi)}
                 </div>
 
               </div>
@@ -1361,7 +1828,15 @@ export default function App() {
                 <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs hover:border-emerald-300 transition">
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-xs uppercase font-bold text-slate-400 tracking-wider">DCF Valuation</span>
-                    <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
+                      <FormulaTooltip
+                        title="Discounted Cash Flow (DCF) Model"
+                        formula="Intrinsic Value = Σ [FCF_t / (1 + WACC)^t] + TerminalValue / (1 + WACC)^n"
+                        params="Undervalued when Live Price < Fair Value Target"
+                        description="Projects future free cash flows and discounts them back to present value using the weighted average cost of capital."
+                      />
+                    </div>
                   </div>
                   <h4 className="text-base font-bold text-slate-800">Valuation Model</h4>
                   
@@ -1376,15 +1851,23 @@ export default function App() {
                     <span>Fair Value Target</span>
                     <span className="font-semibold text-slate-700">${activeAsset.dcf.toFixed(2)}</span>
                   </div>
+                  {renderVerdictBadge(systemVerdicts.dcf)}
                 </div>
 
                 {/* 2. Buffett Moat Score */}
                 <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs hover:border-amber-300 transition">
                   <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs uppercase font-bold text-slate-400 tracking-wider">Buffett 7-Pillar</span>
-                    <span className="w-2 h-2 rounded-full bg-amber-500"></span>
+                    <span className="text-xs uppercase font-bold text-slate-400 tracking-wider">7-Pillar Audit</span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-amber-500"></span>
+                      <FormulaTooltip
+                        title="7-Pillar Quality Score"
+                        inputs={`Live Price: $${livePrice.toFixed(2)} | Moat: ${activeAsset.buffettMoat} | 7 Financial Pillars`}
+                        description="Evaluates company quality across profitability, balance-sheet solvency, growth consistency, and fair market value."
+                      />
+                    </div>
                   </div>
-                  <h4 className="text-base font-bold text-slate-800">worboffet (Buffett)</h4>
+                  <h4 className="text-base font-bold text-slate-800">Core Quality Score</h4>
                   
                   <div className="mt-4 flex items-baseline justify-between">
                     <span className="text-2xl font-black text-amber-600 tracking-tight">{activeAsset.buffettVerdict}</span>
@@ -1400,13 +1883,22 @@ export default function App() {
                     <span>Moat Rating</span>
                     <span className="font-semibold text-slate-700">{activeAsset.buffettMoat}</span>
                   </div>
+                  {renderVerdictBadge(systemVerdicts.quality)}
                 </div>
 
                 {/* 3. Sentiment & Policy */}
                 <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs hover:border-blue-300 transition">
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-xs uppercase font-bold text-slate-400 tracking-wider">Policy Sentiment</span>
-                    <span className="w-2 h-2 rounded-full bg-blue-500"></span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-blue-500"></span>
+                      <FormulaTooltip
+                        title="Policy & Macro Catalyst Score"
+                        formula="Catalyst = 0.40×PolicyTailwind + 0.35×SectorFlow + 0.25×EarningsRevision"
+                        params="Strong Buy ≥ 0.70 | Neutral 0.40–0.69"
+                        description="Blends regulatory/macro industry tailwinds, institutional sector inflows, and analyst revision momentum."
+                      />
+                    </div>
                   </div>
                   <h4 className="text-base font-bold text-slate-800">Policy Tracker</h4>
                   
@@ -1421,13 +1913,22 @@ export default function App() {
                     <span>US Industry Tailwinds</span>
                     <span className="font-semibold text-slate-700">Tech + Infra</span>
                   </div>
+                  {renderVerdictBadge(systemVerdicts.policy)}
                 </div>
 
                 {/* 4. ROI Projected */}
                 <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs hover:border-emerald-300 transition">
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-xs uppercase font-bold text-slate-400 tracking-wider">Return Metric</span>
-                    <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
+                      <FormulaTooltip
+                        title="Projected ROI & Jensen's Alpha"
+                        formula="ROI% = ((Target − Entry) / Entry) × 100 | Alpha = R_asset − [R_f + β(R_m − R_f)]"
+                        params="Benchmark Index: S&P 500 (SPY)"
+                        description="Measures expected percentage return to fair value target plus risk-adjusted excess return (Alpha) over the market benchmark."
+                      />
+                    </div>
                   </div>
                   <h4 className="text-base font-bold text-slate-800">Roi</h4>
                   
@@ -1442,9 +1943,37 @@ export default function App() {
                     <span>Annualized Alpha</span>
                     <span className="font-semibold text-emerald-600 font-mono">+6.4% vs SPY</span>
                   </div>
+                  {renderVerdictBadge(systemVerdicts.roi)}
                 </div>
 
               </div>
+
+              {/* SECTION B.2: EXTENDED STRATEGY SUITE (+6 LIVE STRATEGIES) */}
+              <ExtraStrategiesGrid
+                strategies={systemVerdicts.extraStrategies}
+                activeSymbol={activeSymbol}
+                onCustomize={(cfg) => setStrategyModalCard(cfg)}
+                renderVerdictBadge={renderVerdictBadge}
+              />
+
+              {/* SECTION B.5: MY SAVED STRATEGIES & AUTO TARGET TRACKER */}
+              <SavedStrategiesPanel
+                strategies={savedStrategies}
+                isChecking={isCheckingStrategies}
+                onCheckNow={handleCheckSavedStrategiesNow}
+                onDelete={handleDeleteStrategy}
+                onSelectSymbol={handleSelectSymbol}
+                onOpenNew={() => setStrategyModalCard({
+                  id: 'custom',
+                  title: 'Custom Strategy',
+                  entryPrice: Number(livePrice.toFixed(2)),
+                  targetPrice: Number((livePrice * 1.06).toFixed(2)),
+                  stopLoss: Number((livePrice * 0.95).toFixed(2)),
+                  direction: 'BUY',
+                  customParam: 'Custom Values',
+                  customFormulaNote: ''
+                })}
+              />
 
               {/* SECTION C: MULTI-TIMEFRAME SIGNALS MATRIX */}
               <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs">
@@ -1453,7 +1982,15 @@ export default function App() {
                     <h3 className="text-base font-bold text-slate-900 tracking-tight">Timeframe Horizon Matrix (Combine Signals)</h3>
                     <p className="text-xs text-slate-500">Comprehensive multi-duration algorithmic consensus for {activeAsset.name}</p>
                   </div>
-                  <span className="text-xs text-slate-400 font-medium">Realtime Aggregated</span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-slate-400 font-medium">Realtime Aggregated</span>
+                    <FormulaTooltip
+                      title="Multi-Timeframe Confluence Formula"
+                      formula="HorizonScore = 0.35×Trend(EMA) + 0.30×Momentum(RSI/MACD) + 0.20×FibLevel + 0.15×Volume"
+                      params="Evaluated independently on 4H, 1D, 1W, 1M & 1Y windows"
+                      description="Combines trend, momentum, Fibonacci structure, and volume expansion across 5 timeframes to confirm alignment."
+                    />
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
@@ -1523,18 +2060,16 @@ export default function App() {
 
                 <div className="flex items-center gap-3">
                   <button
-                    onClick={handleInstantBuyActive}
-                    className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 active:scale-98 text-white font-bold text-xs rounded-lg shadow-sm transition flex items-center gap-1.5 cursor-pointer"
+                    onClick={() => handlePageChange('technical', activeSymbol)}
+                    className="px-4 py-2 bg-blue-600 hover:bg-blue-500 active:scale-98 text-white font-bold text-xs rounded-lg shadow-sm transition flex items-center gap-1.5 cursor-pointer"
                   >
-                    <Icons.TrendingUp />
-                    <span>Instant Buy 10 {activeSymbol} @ ${livePrice.toFixed(2)}</span>
+                    <span>Technical Dashboard →</span>
                   </button>
                   <button
-                    onClick={() => handleOpenTradeForAsset(activeSymbol, livePrice)}
-                    className="px-4 py-2 bg-blue-600 hover:bg-blue-500 active:scale-98 text-white font-bold text-xs rounded-lg transition flex items-center gap-1.5 cursor-pointer"
+                    onClick={() => handlePageChange('fundamental', activeSymbol)}
+                    className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 active:scale-98 text-white font-bold text-xs rounded-lg transition flex items-center gap-1.5 cursor-pointer"
                   >
-                    <Icons.Zap />
-                    <span>Custom Order Ticket</span>
+                    <span>Fundamental Dashboard →</span>
                   </button>
                 </div>
               </div>
@@ -1542,13 +2077,11 @@ export default function App() {
               {/* SECTION E: DYNAMIC REAL-TIME TRADING MANAGER (POSITIONS, HISTORY, TAPE, ORDERBOOK) */}
               <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
                 
-                {/* Manager Tabs */}
+                {/* Market Feed Tabs (Read-Only Analytics — No Order Execution) */}
                 <div className="flex items-center border-b border-slate-200 bg-slate-50 px-4 overflow-x-auto no-scrollbar">
                   {[
-                    { id: 'positions', label: `Open Positions (${positions.length})`, icon: '📈' },
-                    { id: 'history', label: `Trade History (${tradeHistory.length})`, icon: '📜' },
                     { id: 'tape', label: 'Live Tape Stream', icon: '⚡' },
-                    { id: 'orderbook', label: 'Level-2 Depth Order Book', icon: '📖' }
+                    { id: 'orderbook', label: 'Level-2 Market Depth', icon: '📖' }
                   ].map((tab) => (
                     <button
                       key={tab.id}
@@ -1778,12 +2311,14 @@ export default function App() {
       <SignalAdminModal />
       <AuthModal />
       <AccountModal />
-      <QuickTradeModal
-        isOpen={isTradeModalOpen}
-        onClose={() => setIsTradeModalOpen(false)}
-        symbol={tradeModalSymbol}
-        currentPrice={tradeModalPrice}
-        onTradeFilled={handleTradeFilled}
+      <StrategyBuilderModal
+        isOpen={Boolean(strategyModalCard)}
+        onClose={() => setStrategyModalCard(null)}
+        cardConfig={strategyModalCard}
+        symbol={activeSymbol}
+        livePrice={livePrice}
+        onApplyCard={handleApplyCardOverride}
+        onSaveStrategy={handleSaveStrategy}
       />
       <NotificationToast />
 

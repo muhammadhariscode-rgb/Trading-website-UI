@@ -4,7 +4,8 @@ import { useSignals } from '../context/SignalsContext';
 import {
   DEFAULT_MARKET_ASSETS,
   fetchMultipleQuotes,
-  fetchLiveQuote
+  fetchLiveQuote,
+  searchGlobalCompanies
 } from '../services/marketApi';
 
 export default function MarketsPage({ onNavigate }) {
@@ -19,6 +20,34 @@ export default function MarketsPage({ onNavigate }) {
   const [lastUpdated, setLastUpdated] = useState(null);
   const [newTickerInput, setNewTickerInput] = useState('');
   const [isAddingTicker, setIsAddingTicker] = useState(false);
+  const [globalMatches, setGlobalMatches] = useState([]);
+  const [isSearchingGlobal, setIsSearchingGlobal] = useState(false);
+
+  // Live Global Stock Search across ALL world exchanges whenever user types in search box
+  useEffect(() => {
+    const q = searchTerm.trim();
+    if (q.length < 2) {
+      setGlobalMatches([]);
+      setIsSearchingGlobal(false);
+      return;
+    }
+    let cancelled = false;
+    setIsSearchingGlobal(true);
+    const timer = setTimeout(async () => {
+      try {
+        const results = await searchGlobalCompanies(q);
+        if (!cancelled) setGlobalMatches(results || []);
+      } catch {
+        if (!cancelled) setGlobalMatches([]);
+      } finally {
+        if (!cancelled) setIsSearchingGlobal(false);
+      }
+    }, 250);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [searchTerm]);
 
   // Load live quotes for all assets from Finnhub API
   const loadLiveMarketQuotes = useCallback(async (showToast = false) => {
@@ -192,11 +221,13 @@ export default function MarketsPage({ onNavigate }) {
           <div className="flex flex-wrap items-center gap-1.5">
             {[
               { id: 'all', label: `All Shares (${assets.length})` },
-              { id: 'tech', label: 'Mega-Cap Tech' },
+              { id: 'tech', label: 'Tech' },
               { id: 'semi', label: 'Semiconductors' },
-              { id: 'ev', label: 'Clean Energy & Auto' },
-              { id: 'value', label: 'Value & Buffett' },
-              { id: 'crypto', label: 'Digital Assets' }
+              { id: 'ev', label: 'EV & Auto' },
+              { id: 'value', label: 'Blue Chip & Value' },
+              { id: 'global', label: '🌍 Global (UK/EU/Asia)' },
+              { id: 'etf', label: 'ETFs' },
+              { id: 'crypto', label: 'Crypto' }
             ].map((cat) => (
               <button
                 key={cat.id}
@@ -225,7 +256,7 @@ export default function MarketsPage({ onNavigate }) {
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Filter table..."
+                placeholder="Search ANY global company (e.g. Reliance, Shell, Toyota, Nike)..."
                 className="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 focus:bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-900 transition"
               />
             </div>
@@ -236,7 +267,7 @@ export default function MarketsPage({ onNavigate }) {
                 type="text"
                 value={newTickerInput}
                 onChange={(e) => setNewTickerInput(e.target.value.toUpperCase())}
-                placeholder="Add Ticker (e.g. BABA)"
+                placeholder="Add Ticker (e.g. SHEL.L)"
                 className="w-36 px-2.5 py-1.5 text-xs bg-slate-50 focus:bg-white border border-slate-300 rounded-lg font-mono uppercase focus:outline-none focus:ring-2 focus:ring-emerald-500 text-slate-900 transition"
               />
               <button
@@ -250,6 +281,46 @@ export default function MarketsPage({ onNavigate }) {
           </div>
 
         </div>
+
+        {/* Live Global Search Results (ALL World Stock Exchanges) */}
+        {searchTerm.trim().length >= 2 && (
+          <div className="bg-white rounded-2xl border border-blue-200 p-4 shadow-sm space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-black text-blue-800 uppercase tracking-wider">
+                🌍 Global Market Search Results for "{searchTerm.trim()}" ({globalMatches.length})
+              </span>
+              {isSearchingGlobal && <span className="text-xs font-bold text-blue-600">Searching all exchanges...</span>}
+            </div>
+            {globalMatches.length === 0 && !isSearchingGlobal ? (
+              <p className="text-xs text-slate-500">No global exchange matches found. Try another company name or ticker.</p>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5">
+                {globalMatches.slice(0, 12).map((m) => (
+                  <div
+                    key={`${m.symbol}-${m.exchange}`}
+                    className="p-3 rounded-xl border border-slate-200 hover:border-blue-400 bg-slate-50/70 hover:bg-blue-50/40 transition flex items-center justify-between gap-2"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-xs font-mono font-black text-slate-900">{m.symbol}</span>
+                        <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-white border border-slate-200 text-slate-500">
+                          {m.exchange}
+                        </span>
+                      </div>
+                      <span className="text-[11px] text-slate-600 truncate block mt-0.5">{m.description}</span>
+                    </div>
+                    <button
+                      onClick={() => onNavigate('terminal', m.symbol)}
+                      className="px-2.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-bold rounded-lg shrink-0 cursor-pointer"
+                    >
+                      Open →
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Live Screener Table */}
         <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">

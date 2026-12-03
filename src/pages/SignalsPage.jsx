@@ -363,17 +363,17 @@ export default function SignalsPage({ onNavigate, onOpenTrade }) {
                 {/* Action Buttons */}
                 <div className="pt-3 border-t border-slate-100 flex items-center gap-2">
                   <button
-                    onClick={() => handleExecuteSignal(sig)}
+                    onClick={() => onNavigate('terminal', sig.symbol)}
                     className="flex-1 py-2 bg-blue-600 hover:bg-blue-700 active:scale-98 text-white font-bold text-xs rounded-xl shadow-xs transition flex items-center justify-center gap-1.5 cursor-pointer"
                   >
-                    <span>Execute {sig.action} Order</span>
+                    <span>Analyze {sig.symbol} on Chart</span>
                     <span className="text-blue-200">→</span>
                   </button>
 
                   <button
                     onClick={() => onNavigate('buffett', sig.symbol)}
                     className="p-2 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-xl transition cursor-pointer"
-                    title={`Audit ${sig.symbol} in Warren Buffett Quantitative Engine`}
+                    title={`Audit ${sig.symbol} in 7-Pillar Value Audit`}
                   >
                     🏛️
                   </button>

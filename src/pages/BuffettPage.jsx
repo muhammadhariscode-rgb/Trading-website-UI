@@ -1,11 +1,43 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useSignals } from '../context/SignalsContext';
+import FormulaTooltip from '../components/FormulaTooltip';
 import {
   fetchStockBuffettAudit,
   FINNHUB_API_KEY,
   FINNHUB_SECRET_KEY
 } from '../services/buffettApi';
+
+const BUFFETT_PILLAR_FORMULAS = {
+  roe: {
+    formula: 'ROE = (Net Income / Shareholders\' Equity) × 100',
+    params: 'Score: ≥20% (15 pts) | ≥15% (12 pts) | ≥10% (6 pts)'
+  },
+  moat: {
+    formula: 'Net Profit Margin = (Net Income / Total Revenue) × 100',
+    params: 'Score: ≥20% (15 pts) | ≥12% (10 pts) | ≥6% (5 pts)'
+  },
+  liquidity: {
+    formula: 'Current Ratio = Total Current Assets / Total Current Liabilities',
+    params: 'Score: ≥1.50 (15 pts) | ≥1.00 (10 pts)'
+  },
+  growth: {
+    formula: 'EPS CAGR (5Y) = ((EPS_5 / EPS_0)^(1/5) − 1) × 100',
+    params: 'Score: ≥15% (15 pts) | ≥8% (12 pts) | >0% (6 pts)'
+  },
+  pe: {
+    formula: 'P/E Ratio = Current Share Price / Earnings Per Share (TTM)',
+    params: 'Score: ≤18x (20 pts) | ≤26x (15 pts) | ≤38x (8 pts)'
+  },
+  opMargin: {
+    formula: 'Operating Margin = (Operating Income (EBIT) / Revenue) × 100',
+    params: 'Score: ≥22% (10 pts) | ≥14% (8 pts) | ≥8% (4 pts)'
+  },
+  revGrowth: {
+    formula: 'Revenue CAGR (5Y) = ((Rev_5 / Rev_0)^(1/5) − 1) × 100',
+    params: 'Score: ≥10% (10 pts) | ≥5% (7 pts) | >0% (4 pts)'
+  }
+};
 
 export default function BuffettPage({ onNavigate, initialSymbol = 'TSLA' }) {
   const { addToast } = useAuth();
@@ -114,7 +146,7 @@ export default function BuffettPage({ onNavigate, initialSymbol = 'TSLA' }) {
               <div className="flex flex-wrap items-center gap-2 mb-2">
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
                 <span className="text-xs font-mono font-bold uppercase tracking-wider text-amber-400 bg-amber-950/80 px-2.5 py-0.5 rounded-full border border-amber-600/50">
-                  WARREN BUFFETT VALUE ALGORITHM · 7-PILLAR AUDIT
+                  SHARKS 7-PILLAR VALUE AUDIT · LIVE FINANCIALS
                 </span>
                 <span className="text-[11px] font-mono text-emerald-300 bg-emerald-950/80 px-2 py-0.5 rounded border border-emerald-800">
                   LIVE FINNHUB API CONNECTED
@@ -122,10 +154,10 @@ export default function BuffettPage({ onNavigate, initialSymbol = 'TSLA' }) {
               </div>
 
               <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-white">
-                Warren Buffett Fundamental Strategy
+                7-Pillar Company Value Audit
               </h1>
               <p className="text-xs sm:text-sm text-slate-300 mt-2 max-w-3xl leading-relaxed">
-                Quantitative replication of Berkshire Hathaway's value investing criteria. Automatically analyzes Economic Moats, Return on Equity (ROE), Pricing Power, Balance Sheet Solvency, and Intrinsic Value Margin of Safety.
+                Proprietary 7-pillar financial health scorecard. Automatically evaluates Return on Equity, Pricing Power, Balance Sheet Solvency, Growth Consistency, and Fair Value Margin of Safety.
               </p>
 
               {/* API Credential Indicator */}
@@ -139,13 +171,13 @@ export default function BuffettPage({ onNavigate, initialSymbol = 'TSLA' }) {
               </div>
             </div>
 
-            {/* Buffett Quote Pill */}
+            {/* Value Principle Summary Pill */}
             <div className="bg-slate-900/90 border border-amber-500/30 rounded-2xl p-4 max-w-sm backdrop-blur-sm">
-              <p className="text-xs text-amber-200 italic leading-relaxed">
-                "Rule No. 1: Never lose money. Rule No. 2: Never forget rule No. 1. It is far better to buy a wonderful company at a fair price than a fair company at a wonderful price."
+              <p className="text-xs text-amber-200 leading-relaxed">
+                Focus on durable businesses with high capital efficiency, healthy balance sheets, and a clear margin of safety relative to fair market value.
               </p>
               <div className="mt-2 text-[11px] font-bold text-slate-400 uppercase tracking-wider text-right">
-                — Warren Buffett, Chairman Berkshire Hathaway
+                — Sharks TrueFind Quality Standard
               </div>
             </div>
           </div>
@@ -159,7 +191,7 @@ export default function BuffettPage({ onNavigate, initialSymbol = 'TSLA' }) {
             {/* Presets */}
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs font-bold text-slate-500 uppercase mr-1">
-                Berkshire Core Watchlist:
+                Featured Core Watchlist:
               </span>
               {presetStocks.map((p) => (
                 <button
@@ -272,7 +304,7 @@ export default function BuffettPage({ onNavigate, initialSymbol = 'TSLA' }) {
                   {/* The Official Warren Buffett Verdict Box */}
                   <div className="my-6">
                     <span className="text-xs font-bold uppercase tracking-wider text-slate-400 block mb-1.5">
-                      WARREN BUFFETT QUANTITATIVE VERDICT
+                      SHARKS 7-PILLAR VALUE VERDICT
                     </span>
                     <div
                       className={`p-4 rounded-2xl border flex items-start gap-3.5 ${
@@ -294,8 +326,8 @@ export default function BuffettPage({ onNavigate, initialSymbol = 'TSLA' }) {
                         </div>
                         <p className="text-xs mt-1 text-slate-700 leading-relaxed">
                           {stockData.isApproved
-                            ? `${stockData.symbol} passes Buffett's strict economic moat and return on equity benchmarks with strong shareholder capital compounding.`
-                            : `${stockData.symbol} exhibits either high valuation multiples or insufficient margin of safety relative to Berkshire Hathaway's conservative value criteria.`}
+                            ? `${stockData.symbol} passes our strict economic moat and return on equity benchmarks with strong shareholder capital compounding.`
+                            : `${stockData.symbol} exhibits either high valuation multiples or insufficient margin of safety relative to our conservative value criteria.`}
                         </p>
                       </div>
                     </div>
@@ -348,7 +380,7 @@ export default function BuffettPage({ onNavigate, initialSymbol = 'TSLA' }) {
                 {/* Score Gauge */}
                 <div className="text-center">
                   <span className="text-xs font-bold uppercase tracking-wider text-slate-400 block mb-2">
-                    WARREN BUFFETT COMPOSITE SCORE
+                    SHARKS COMPOSITE QUALITY SCORE
                   </span>
                   <div className="relative inline-flex items-center justify-center">
                     <div
@@ -377,9 +409,17 @@ export default function BuffettPage({ onNavigate, initialSymbol = 'TSLA' }) {
 
                 {/* Intrinsic Value vs Market Price */}
                 <div className="bg-slate-50 rounded-2xl p-4 border border-slate-200 space-y-3">
-                  <span className="text-xs font-bold uppercase tracking-wider text-slate-500 block">
-                    Intrinsic Value & Margin of Safety
-                  </span>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold uppercase tracking-wider text-slate-500 block">
+                      Intrinsic Value & Margin of Safety
+                    </span>
+                    <FormulaTooltip
+                      title="Buffett Intrinsic Value Formula"
+                      formula="FairValue = EPS × clamp(14..32, 0.4×ROE + 0.3×NetMargin + 10) | MoS% = ((FairValue − Price) / Price) × 100"
+                      params="Approved: Score ≥ 75 & MoS ≥ −10% (or Score ≥ 65 & MoS ≥ 0%)"
+                      description="Calculates intrinsic fair price from normalized earnings power and checks the percentage discount relative to the live market price."
+                    />
+                  </div>
 
                   <div className="flex justify-between items-center text-xs">
                     <span className="text-slate-500">Live Market Price:</span>
@@ -387,7 +427,7 @@ export default function BuffettPage({ onNavigate, initialSymbol = 'TSLA' }) {
                   </div>
 
                   <div className="flex justify-between items-center text-xs">
-                    <span className="text-slate-500">Buffett Intrinsic Fair Value:</span>
+                    <span className="text-slate-500">Estimated Fair Value:</span>
                     <span className="font-mono font-bold text-blue-700">${stockData.intrinsicValue.toFixed(2)}</span>
                   </div>
 
@@ -417,7 +457,7 @@ export default function BuffettPage({ onNavigate, initialSymbol = 'TSLA' }) {
                     7-Pillar Quantitative Evaluation Grid ({stockData.symbol})
                   </h3>
                   <p className="text-xs text-slate-500">
-                    Detailed breakdown of each fundamental metric tested against Warren Buffett's investment rulebook.
+                    Detailed breakdown of each fundamental metric evaluated against Sharks TrueFind's 7-pillar quality framework.
                   </p>
                 </div>
                 <span className="text-xs font-bold font-mono text-slate-500 bg-white px-3 py-1 rounded-xl border border-slate-200">
@@ -434,17 +474,25 @@ export default function BuffettPage({ onNavigate, initialSymbol = 'TSLA' }) {
                     }`}
                   >
                     <div>
-                      <div className="flex items-center justify-between mb-3">
+                      <div className="flex items-center justify-between gap-2 mb-3">
                         <span className="text-xs font-bold text-slate-900">{pillar.title}</span>
-                        <span
-                          className={`text-[10px] font-black uppercase px-2 py-0.5 rounded ${
-                            pillar.passed
-                              ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
-                              : 'bg-rose-100 text-rose-800 border border-rose-300'
-                          }`}
-                        >
-                          {pillar.passed ? 'PASS' : 'FAIL'}
-                        </span>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <span
+                            className={`text-[10px] font-black uppercase px-2 py-0.5 rounded ${
+                              pillar.passed
+                                ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                                : 'bg-rose-100 text-rose-800 border border-rose-300'
+                            }`}
+                          >
+                            {pillar.passed ? 'PASS' : 'FAIL'}
+                          </span>
+                          <FormulaTooltip
+                            title={pillar.title}
+                            formula={BUFFETT_PILLAR_FORMULAS[pillar.id]?.formula || `Benchmark: ${pillar.benchmark}`}
+                            params={BUFFETT_PILLAR_FORMULAS[pillar.id]?.params || `Max Score: ${pillar.maxScore} pts`}
+                            description={pillar.desc}
+                          />
+                        </div>
                       </div>
 
                       <div className="grid grid-cols-2 gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-100 my-2 text-center">

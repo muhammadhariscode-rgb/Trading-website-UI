@@ -57,29 +57,18 @@ export default function UserProfileMenu({ onQuickTrade }) {
   return (
     <div className="flex items-center gap-3" ref={dropdownRef}>
       
-      {/* Portfolio Quick Overview */}
+      {/* Analysis Mode Badge */}
       <div className="text-right hidden md:block">
         <div className="flex items-center justify-end gap-1.5">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span className="text-[11px] text-slate-400 font-semibold uppercase tracking-wider">
+          <span className="text-[11px] text-slate-500 font-bold uppercase tracking-wider">
             {currentUser.tier}
           </span>
         </div>
-        <span className="text-sm font-bold font-mono text-slate-900">
-          ${currentUser.balance.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+        <span className="text-[11px] font-semibold text-emerald-700">
+          Analytics &amp; Signals Mode
         </span>
       </div>
-
-      {/* Quick Trade Button */}
-      <button
-        onClick={onQuickTrade}
-        className="hidden sm:flex px-3 py-1.5 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-xs font-bold rounded-lg shadow-sm transition items-center gap-1.5"
-      >
-        <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-          <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
-        </svg>
-        <span>Quick Trade</span>
-      </button>
 
       {/* User Avatar & Dropdown Trigger */}
       <div className="relative">
